@@ -1,0 +1,18 @@
+{
+  "plugins" : ["prettier-plugin-plantuml"], "overrides" : [
+    {
+      "files" : "*.puml",
+      "options" : {
+        "useTabs" : true,
+        "tabWidth" : 2,
+        "printWidth" : 100,
+        "plantumlWrapWidth" : 200,
+        "plantumlPreserveFormatting" : false
+      }
+    },
+    {
+      "files" : "*.wsd",
+      "options" : {"useTabs" : true, "tabWidth" : 2, "printWidth" : 100}
+    }
+  ]
+}

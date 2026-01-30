@@ -1,0 +1,47 @@
+@startuml
+skinparam backgroundColor #1e1e1e
+skinparam defaultFontSize 14
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontColor #ffffff
+skinparam classBackgroundColor #2d2d30
+skinparam classBorderColor #808080
+skinparam class {
+  BackgroundColor #2d2d30
+  BorderColor #808080
+  FontColor #ffffff
+  ArrowColor #bbbbbb
+}
+skinparam interface {
+  BackgroundColor #2a2a2d
+  BorderColor #569cd6
+  FontColor #ffffff
+}
+skinparam object {
+  BackgroundColor #2d2d30
+  BorderColor #ce9178
+  FontColor #ffffff
+}
+skinparam note {
+  BackgroundColor #3d3d29
+  BorderColor #d9b300
+  FontColor #ffffff
+}
+skinparam sequence {
+  ActorBackgroundColor #2d2d30
+  ActorBorderColor #cccccc
+  ActorFontColor #ffffff
+  LifeLineBackgroundColor #222222
+  LifeLineBorderColor #444444
+  MessageFontColor #ffffff
+}
+skinparam usecase {
+  BackgroundColor #2d2d30
+  BorderColor #a6a3d9
+  FontColor #ffffff
+}
+skinparam component {
+  BackgroundColor #2d2d30
+  BorderColor #6a9955
+  FontColor #ffffff
+}
+@enduml

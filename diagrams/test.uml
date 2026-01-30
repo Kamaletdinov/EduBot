@@ -1,0 +1,8 @@
+@startuml
+!include ../style/theme.uml
+
+class User
+interface Service
+User ..> Service
+note right of Service : Shared style applied
+@enduml
