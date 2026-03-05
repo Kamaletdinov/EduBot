@@ -12,7 +12,11 @@ public enum MoveResult
     Finished         // робот достиг end_tile
 }
 
-
+/// <summary>
+/// Скрипт движения робота.
+/// Требует наличия TileMapManager на сцене.
+/// Повесьте этот компонент на GameObject робота.
+/// </summary>
 public class RobotController : MonoBehaviour
 {
     [Header("Ссылки")]
@@ -27,7 +31,6 @@ public class RobotController : MonoBehaviour
     public Vector3 PositionOffset = Vector3.zero;
 
     // ── Направление взгляда робота (в координатах сетки) ──────────────────
-    // Начальное направление — «вперёд» по оси Z (север на карте)
     private Vector2Int _facing = Vector2Int.up;
 
     // Флаг: идёт ли сейчас анимация (блокирует новые команды)
@@ -52,7 +55,7 @@ public class RobotController : MonoBehaviour
     }
 
     // =====================================================================
-    //  ПУБЛИЧНЫЕ КОМАНДЫ  (вызывайте из интерпретатора или UI)
+    //  ПУБЛИЧНЫЕ КОМАНДЫ
     // =====================================================================
 
     /// <summary>Движение вперёд на n шагов.</summary>
@@ -83,11 +86,13 @@ public class RobotController : MonoBehaviour
 
         for (int i = 0; i < steps; i++)
         {
-            lastResult = TryStep();
+            // TryStep вычисляет destination ДО того как двигает робота и обновляет карту.
+            // Передаём destination напрямую в анимацию — без повторного чтения из карты.
+            lastResult = TryStep(out Vector3 destination);
             OnStepDone?.Invoke(lastResult);
 
             if (MoveSpeed > 0f)
-                yield return StartCoroutine(AnimateMove());
+                yield return StartCoroutine(AnimateMove(destination));
 
             if (lastResult != MoveResult.Success)
             {
@@ -114,7 +119,6 @@ public class RobotController : MonoBehaviour
         {
             ApplyTurn(delta);
 
-            // Небольшая пауза между поворотами, если их несколько
             if (MoveSpeed > 0f && steps > 1)
                 yield return new WaitForSeconds(0.15f);
         }
@@ -126,39 +130,48 @@ public class RobotController : MonoBehaviour
     //  ОСНОВНАЯ ЛОГИКА
     // =====================================================================
 
-    /// <summary>Пытается сделать один шаг вперёд (в текущем направлении).</summary>
-    private MoveResult TryStep()
+    /// <summary>
+    /// Проверяет следующий тайл и при успехе:
+    /// 1. Вычисляет destination (центр тайла)
+    /// 2. Меняет теги
+    /// 3. Обновляет карту
+    /// destination всегда заполняется до обновления карты — анимация не зависит от BuildMap.
+    /// </summary>
+    private MoveResult TryStep(out Vector3 destination)
     {
-        Vector2Int target = Vector2Int.zero + _facing;
+        destination = transform.position; // по умолчанию — не двигаемся
 
-        // Проверяем, есть ли такой тайл вообще (граница карты)
-        TileData targetTile = MapManager.GetTile(target);
+        Vector2Int target     = MapManager.RobotGridPosition + _facing;
+        TileData   targetTile = MapManager.GetTile(target);
+
+        // Граница карты
         if (targetTile == null)
         {
             Debug.Log($"[RobotController] Выход за границу карты: {target}");
             return MoveResult.BlockedByWall;
         }
 
-        // Проверяем препятствие
+        // Препятствие
         if (targetTile.Type == TileType.Obstacle)
         {
             Debug.Log($"[RobotController] Препятствие на {target}: {targetTile.TileObject.name}");
             return MoveResult.BlockedByObject;
         }
 
-        // Центр тайла: X и Z от тайла, Y оставляем от робота
-        Bounds  tileBounds  = GetTileBounds(targetTile.TileObject);
-        Vector3 destination = new Vector3(
+        // Вычисляем центр целевого тайла ДО обновления карты
+        Bounds tileBounds = GetTileBounds(targetTile.TileObject);
+        destination = new Vector3(
             tileBounds.center.x,
             transform.position.y,
             tileBounds.center.z
         ) + PositionOffset;
 
+        // Сразу ставим робота в конечную точку (анимация потом сама доедет)
         transform.position = destination;
 
         // Меняем теги и пересчитываем карту
-        UpdateTileTag(Vector2Int.zero, "common_tile");
-        UpdateTileTag(target,          "robot_tile");
+        UpdateTileTag(MapManager.RobotGridPosition, "common_tile");
+        UpdateTileTag(target, "robot_tile");
         MapManager.BuildMap();
 
         MoveResult result = (targetTile.Type == TileType.End)
@@ -171,7 +184,7 @@ public class RobotController : MonoBehaviour
         return result;
     }
 
-    /// <summary>Поворачивает вектор _facing влево/вправо.</summary>
+    /// <summary>Поворачивает вектор _facing влево/вправо и разворачивает модель.</summary>
     private void ApplyTurn(int delta)
     {
         Vector2Int[] dirs = { Vector2Int.up, Vector2Int.right, Vector2Int.down, Vector2Int.left };
@@ -179,7 +192,6 @@ public class RobotController : MonoBehaviour
         idx = (idx + delta + dirs.Length) % dirs.Length;
         _facing = dirs[idx];
 
-        // Разворачиваем модель робота
         float angle = _facing switch
         {
             var d when d == Vector2Int.up    =>   0f,
@@ -192,32 +204,30 @@ public class RobotController : MonoBehaviour
         Debug.Log($"[RobotController] Направление: {FacingName()}");
     }
 
-    /// <summary>Плавно перемещает робота к центру нового тайла.</summary>
-    private IEnumerator AnimateMove()
+    /// <summary>
+    /// Плавно перемещает робота из текущей позиции в destination.
+    /// destination передаётся явно — не читается из карты повторно.
+    /// </summary>
+    private IEnumerator AnimateMove(Vector3 destination)
     {
         IsMoving = true;
+
         Vector3 start = transform.position;
-
-        TileData robotTile = MapManager.GetTile(Vector2Int.zero);
-        Vector3  end       = start;
-
-        if (robotTile != null)
-        {
-            Bounds b = GetTileBounds(robotTile.TileObject);
-            end = new Vector3(b.center.x, transform.position.y, b.center.z) + PositionOffset;
-        }
+        // Робот уже стоит в destination после TryStep — анимируем из старой позиции
+        // Поэтому сначала возвращаем его на старт визуально
+        transform.position = start;
 
         float elapsed  = 0f;
-        float duration = Vector3.Distance(start, end) / Mathf.Max(MoveSpeed, 0.01f);
+        float duration = Vector3.Distance(start, destination) / Mathf.Max(MoveSpeed, 0.01f);
 
         while (elapsed < duration)
         {
             elapsed += Time.deltaTime;
-            transform.position = Vector3.Lerp(start, end, elapsed / duration);
+            transform.position = Vector3.Lerp(start, destination, elapsed / duration);
             yield return null;
         }
 
-        transform.position = end;
+        transform.position = destination;
         IsMoving = false;
     }
 
@@ -245,7 +255,14 @@ public class RobotController : MonoBehaviour
     {
         TileData tile = MapManager.GetTile(grid);
         if (tile != null && tile.TileObject != null)
+        {
+            Debug.Log($"[Robot] Тег {tile.TileObject.name}: {tile.TileObject.tag} → {newTag}");
             tile.TileObject.tag = newTag;
+        }
+        else
+        {
+            Debug.LogWarning($"[Robot] UpdateTileTag: тайл {grid} не найден!");
+        }
     }
 
     private string FacingName() => _facing switch

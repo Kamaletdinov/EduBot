@@ -57,6 +57,11 @@ public class TileMapManager : MonoBehaviour
 
     private float _timer;
 
+    /// <summary>Смещение мировых координат относительно стартовой позиции робота.
+    /// Устанавливается один раз при первом BuildMap() и больше не меняется.</summary>
+    private Vector2Int _originOffset;
+    private bool       _originSet = false;
+
     // Константы тегов — совпадают с тем, что вы задаёте в Unity
     private const string TAG_COMMON   = "common_tile";
     private const string TAG_OBSTACLE = "obstacle_tile";
@@ -68,7 +73,6 @@ public class TileMapManager : MonoBehaviour
     private void Start()
     {
         BuildMap();
-        PrintMapToConsole();
     }
 
     private void Update()
@@ -87,7 +91,7 @@ public class TileMapManager : MonoBehaviour
 
     /// <summary>
     /// Сканирует все объекты на сцене с нужными тегами и пересобирает карту.
-    /// Можно вызывать вручную из любого места (например, после перемещения робота).
+    /// Начало координат (0,0) — стартовая позиция робота, фиксируется один раз.
     /// </summary>
     public void BuildMap()
     {
@@ -98,100 +102,33 @@ public class TileMapManager : MonoBehaviour
         CollectTiles(TAG_END,      TileType.End);
         CollectTiles(TAG_ROBOT,    TileType.Robot);
 
-        // ── Новое: пересчитываем все координаты относительно робота ──
-        if (Map.ContainsKey(RobotGridPosition) && RobotGridPosition != Vector2Int.zero)
+        // Фиксируем origin один раз — по стартовой позиции робота
+        if (!_originSet && RobotTileObject != null)
         {
-            Vector2Int offset = RobotGridPosition; // запоминаем смещение
-            var rebased = new Dictionary<Vector2Int, TileData>();
+            _originOffset = RobotGridPosition; // raw grid без смещения
+            _originSet    = true;
+            Debug.Log($"[TileMapManager] Origin зафиксирован: raw {_originOffset} → (0,0)");
+        }
 
+        // Пересчитываем все GridPosition относительно фиксированного origin
+        if (_originSet)
+        {
+            var rebased = new Dictionary<Vector2Int, TileData>();
             foreach (var kv in Map)
             {
-                Vector2Int newGrid = kv.Key - offset;
+                Vector2Int newGrid = kv.Key - _originOffset;
                 kv.Value.GridPosition = newGrid;
                 rebased[newGrid] = kv.Value;
             }
-
             Map = rebased;
-            RobotGridPosition = Vector2Int.zero;
+            RobotGridPosition = RobotGridPosition - _originOffset;
         }
 
         Debug.Log($"[TileMapManager] Карта построена: {Map.Count} тайлов. " +
-                $"Робот на {RobotGridPosition}.");
+                  $"Робот на {RobotGridPosition}.");
+
+        PrintMapToConsole();
     }
-
-
-    public void PrintMapToConsole()
-    {
-        if (Map == null || Map.Count == 0)
-        {
-            Debug.Log("[TileMapManager] Карта пуста.");
-            return;
-        }
-
-        // Находим границы сетки
-        int minCol = int.MaxValue, maxCol = int.MinValue;
-        int minRow = int.MaxValue, maxRow = int.MinValue;
-
-        foreach (var grid in Map.Keys)
-        {
-            if (grid.x < minCol) minCol = grid.x;
-            if (grid.x > maxCol) maxCol = grid.x;
-            if (grid.y < minRow) minRow = grid.y;
-            if (grid.y > maxRow) maxRow = grid.y;
-        }
-
-        // Строим визуальную сетку строками
-        var sb = new System.Text.StringBuilder();
-        sb.AppendLine($"[TileMapManager] Карта {maxCol - minCol + 1}x{maxRow - minRow + 1} " +
-                    $"(col {minCol}..{maxCol}, row {minRow}..{maxRow}):");
-        sb.AppendLine("  [ C=common  O=obstacle  E=end  R=robot  .=пусто ]");
-        sb.AppendLine();
-
-        // Рисуем сверху вниз (большой row = дальше от камеры)
-        for (int row = maxRow; row >= minRow; row--)
-        {
-            sb.Append($"row {row,3} | ");
-            for (int col = minCol; col <= maxCol; col++)
-            {
-                if (Map.TryGetValue(new Vector2Int(col, row), out var tile))
-                {
-                    char symbol = tile.Type switch
-                    {
-                        TileType.Common   => 'C',
-                        TileType.Obstacle => 'O',
-                        TileType.End      => 'E',
-                        TileType.Robot    => 'R',
-                        _                 => '?'
-                    };
-                    sb.Append(symbol);
-                }
-                else
-                {
-                    sb.Append('.');
-                }
-                sb.Append(' ');
-            }
-            sb.AppendLine();
-        }
-
-        // Нижняя шапка с номерами колонок
-        sb.Append("         ");
-        for (int col = minCol; col <= maxCol; col++)
-            sb.Append($"{col % 10} ");
-        sb.AppendLine($"\n         col {minCol}..{maxCol}");
-
-        Debug.Log(sb.ToString());
-
-        // Отдельно — полный список каждого тайла
-        var detail = new System.Text.StringBuilder();
-        detail.AppendLine($"[TileMapManager] Детали всех {Map.Count} тайлов:");
-        foreach (var kv in Map.Values)
-            detail.AppendLine($"  grid({kv.GridPosition.x,3},{kv.GridPosition.y,3}) | " +
-                            $"{kv.Type,-10} | world({kv.WorldPosition.x:F1}, {kv.WorldPosition.z:F1}) | " +
-                            $"obj: {kv.TileObject.name}");
-        Debug.Log(detail.ToString());
-    }
-
 
     private void CollectTiles(string tag, TileType type)
     {
@@ -212,11 +149,11 @@ public class TileMapManager : MonoBehaviour
         foreach (var go in objects)
         {
             Vector3    world = go.transform.position;
-            Vector2Int grid  = WorldToGrid(world);
+            Vector2Int grid  = WorldToGrid(world); // raw grid, смещение применим позже
 
             var data = new TileData
             {
-                GridPosition = grid,
+                GridPosition  = grid,
                 WorldPosition = world,
                 Type          = type,
                 TileObject    = go
@@ -285,6 +222,87 @@ public class TileMapManager : MonoBehaviour
             if (neighbor != null) result.Add(neighbor);
         }
         return result;
+    }
+
+    // ===================== Отладка / вывод в консоль =====================
+
+    [ContextMenu("Вывести карту в консоль")]
+    public void PrintMapToConsole()
+    {
+        if (Map == null || Map.Count == 0)
+        {
+            Debug.Log("[TileMapManager] Карта пуста.");
+            return;
+        }
+
+        // Границы сетки
+        int minCol = int.MaxValue, maxCol = int.MinValue;
+        int minRow = int.MaxValue, maxRow = int.MinValue;
+
+        foreach (var grid in Map.Keys)
+        {
+            if (grid.x < minCol) minCol = grid.x;
+            if (grid.x > maxCol) maxCol = grid.x;
+            if (grid.y < minRow) minRow = grid.y;
+            if (grid.y > maxRow) maxRow = grid.y;
+        }
+
+        // Визуальная сетка символами
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine($"[TileMapManager] Карта {maxCol - minCol + 1}x{maxRow - minRow + 1} " +
+                      $"(col {minCol}..{maxCol}, row {minRow}..{maxRow}):");
+        sb.AppendLine("  [ C=common  O=obstacle  E=end  R=robot  .=пусто ]");
+        sb.AppendLine();
+
+        for (int row = maxRow; row >= minRow; row--)
+        {
+            sb.Append($"row {row,3} | ");
+            for (int col = minCol; col <= maxCol; col++)
+            {
+                char symbol = '.';
+                if (Map.TryGetValue(new Vector2Int(col, row), out var tile))
+                {
+                    symbol = tile.Type switch
+                    {
+                        TileType.Common   => 'C',
+                        TileType.Obstacle => 'O',
+                        TileType.End      => 'E',
+                        TileType.Robot    => 'R',
+                        _                 => '?'
+                    };
+                }
+                sb.Append(symbol);
+                sb.Append(' ');
+            }
+            sb.AppendLine();
+        }
+
+        // Нижняя шапка с номерами колонок
+        sb.Append("         ");
+        for (int col = minCol; col <= maxCol; col++)
+            sb.Append($"{col % 10} ");
+        sb.AppendLine($"\n         col {minCol}..{maxCol}");
+
+        Debug.Log(sb.ToString());
+
+        // Детальный список — по одному Debug.Log на каждый тип, чтобы консоль не обрезала
+        foreach (TileType tileType in System.Enum.GetValues(typeof(TileType)))
+        {
+            var detail = new System.Text.StringBuilder();
+            detail.AppendLine($"[TileMapManager] Тип: {tileType}");
+
+            bool any = false;
+            foreach (var kv in Map.Values)
+            {
+                if (kv.Type != tileType) continue;
+                detail.AppendLine($"  grid({kv.GridPosition.x,3},{kv.GridPosition.y,3}) | " +
+                                  $"world({kv.WorldPosition.x:F1}, {kv.WorldPosition.z:F1}) | " +
+                                  $"obj: {kv.TileObject.name}");
+                any = true;
+            }
+
+            if (any) Debug.Log(detail.ToString());
+        }
     }
 
     // ===================== Отладочная визуализация =====================
