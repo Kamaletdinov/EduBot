@@ -1,9 +1,7 @@
 using System.Collections;
 using UnityEngine;
 
-/// <summary>
-/// Результат выполнения команды движения
-/// </summary>
+
 public enum MoveResult
 {
     Success,         // шаг выполнен
@@ -12,11 +10,7 @@ public enum MoveResult
     Finished         // робот достиг end_tile
 }
 
-/// <summary>
-/// Скрипт движения робота.
-/// Требует наличия TileMapManager на сцене.
-/// Повесьте этот компонент на GameObject робота.
-/// </summary>
+
 public class RobotController : MonoBehaviour
 {
     [Header("Ссылки")]
@@ -29,6 +23,12 @@ public class RobotController : MonoBehaviour
     [Header("Коррекция позиции")]
     [Tooltip("Смещение робота относительно центра тайла")]
     public Vector3 PositionOffset = Vector3.zero;
+
+    // ── Счётчик собранных монет ───────────────────────────────────────────
+    public int CoinsCollected { get; private set; } = 0;
+
+    /// <summary>Вызывается при сборе монеты. Передаёт текущий счёт.</summary>
+    public System.Action<int> OnCoinCollected;
 
     // ── Направление взгляда робота (в координатах сетки) ──────────────────
     private Vector2Int _facing = Vector2Int.up;
@@ -54,9 +54,6 @@ public class RobotController : MonoBehaviour
             Debug.LogError("[RobotController] TileMapManager не найден на сцене!");
     }
 
-    // =====================================================================
-    //  ПУБЛИЧНЫЕ КОМАНДЫ
-    // =====================================================================
 
     /// <summary>Движение вперёд на n шагов.</summary>
     public void MoveForward(int n) => StartCoroutine(ExecuteForward(n));
@@ -67,9 +64,6 @@ public class RobotController : MonoBehaviour
     /// <summary>Поворот направо на n раз (каждый раз на 90°).</summary>
     public void TurnRight(int n)   => StartCoroutine(ExecuteTurn(n, +1));
 
-    // =====================================================================
-    //  КОРУТИНЫ
-    // =====================================================================
 
     private IEnumerator ExecuteForward(int steps)
     {
@@ -126,12 +120,6 @@ public class RobotController : MonoBehaviour
         OnCommandDone?.Invoke(MoveResult.Success);
     }
 
-    // =====================================================================
-    //  ОСНОВНАЯ ЛОГИКА
-    // =====================================================================
-
-    /// <summary>
-    /// Проверяет следующий тайл и при успехе:
     /// 1. Вычисляет destination (центр тайла)
     /// 2. Меняет теги
     /// 3. Обновляет карту
@@ -169,7 +157,16 @@ public class RobotController : MonoBehaviour
         // Сразу ставим робота в конечную точку (анимация потом сама доедет)
         transform.position = destination;
 
+        // Собираем монету если заходим на coin_tile
+        if (targetTile.Type == TileType.Coin)
+        {
+            CoinsCollected++;
+            Debug.Log($"[RobotController] Монета собрана! Всего: {CoinsCollected}");
+            OnCoinCollected?.Invoke(CoinsCollected);
+        }
+
         // Меняем теги и пересчитываем карту
+        // Старый тайл робота возвращается в common (монета уже собрана — тоже common)
         UpdateTileTag(MapManager.RobotGridPosition, "common_tile");
         UpdateTileTag(target, "robot_tile");
         MapManager.BuildMap();
@@ -231,10 +228,7 @@ public class RobotController : MonoBehaviour
         IsMoving = false;
     }
 
-    // =====================================================================
-    //  ВСПОМОГАТЕЛЬНОЕ
-    // =====================================================================
-
+ 
     /// <summary>Возвращает Bounds тайла с учётом всех дочерних мешей.</summary>
     private Bounds GetTileBounds(GameObject tile)
     {

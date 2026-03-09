@@ -8,6 +8,7 @@ TagManager:
   - obstacle_tile
   - end_tile
   - robot_tile
+  - coin_tile
   layers:
   - Default
   - TransparentFX

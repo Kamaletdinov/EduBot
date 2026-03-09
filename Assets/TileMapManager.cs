@@ -9,6 +9,7 @@ public enum TileType
     Common,     // common_tile  — обычный тайл, можно ходить
     Obstacle,   // obstacle_tile — препятствие (стул, стол, шкаф, стена)
     End,        // end_tile      — финишный тайл (цель уровня)
+    Coin,       // coin_tile     — тайл с монетой, можно ходить
     Robot       // robot_tile    — тайл, на котором стоит робот
 }
 
@@ -22,7 +23,7 @@ public class TileData
     public TileType   Type;
     public GameObject TileObject;     // ссылка на GameObject тайла
 
-    public bool IsWalkable => Type == TileType.Common || Type == TileType.End;
+    public bool IsWalkable => Type == TileType.Common || Type == TileType.End || Type == TileType.Coin;
 
     public override string ToString() =>
         $"[{GridPosition.x},{GridPosition.y}] {Type}";
@@ -67,6 +68,7 @@ public class TileMapManager : MonoBehaviour
     private const string TAG_OBSTACLE = "obstacle_tile";
     private const string TAG_END      = "end_tile";
     private const string TAG_ROBOT    = "robot_tile";
+    private const string TAG_COIN     = "coin_tile";
 
     // ===================== Unity lifecycle =====================
 
@@ -87,12 +89,6 @@ public class TileMapManager : MonoBehaviour
         }
     }
 
-    // ===================== Основная логика =====================
-
-    /// <summary>
-    /// Сканирует все объекты на сцене с нужными тегами и пересобирает карту.
-    /// Начало координат (0,0) — стартовая позиция робота, фиксируется один раз.
-    /// </summary>
     public void BuildMap()
     {
         Map.Clear();
@@ -100,6 +96,7 @@ public class TileMapManager : MonoBehaviour
         CollectTiles(TAG_COMMON,   TileType.Common);
         CollectTiles(TAG_OBSTACLE, TileType.Obstacle);
         CollectTiles(TAG_END,      TileType.End);
+        CollectTiles(TAG_COIN,     TileType.Coin);
         CollectTiles(TAG_ROBOT,    TileType.Robot);
 
         // Фиксируем origin один раз — по стартовой позиции робота
@@ -319,6 +316,7 @@ public class TileMapManager : MonoBehaviour
                 TileType.Common   => new Color(0f,  1f,  0f,  0.25f),
                 TileType.Obstacle => new Color(1f,  0f,  0f,  0.35f),
                 TileType.End      => new Color(0f,  0.5f,1f,  0.45f),
+                TileType.Coin     => new Color(1f,  0.8f,0f,  0.45f),
                 TileType.Robot    => new Color(1f,  1f,  0f,  0.55f),
                 _                 => Color.white
             };
