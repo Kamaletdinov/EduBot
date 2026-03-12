@@ -1,7 +1,9 @@
 using System.Collections;
 using UnityEngine;
 
-
+/// <summary>
+/// Результат выполнения команды движения
+/// </summary>
 public enum MoveResult
 {
     Success,         // шаг выполнен
@@ -10,7 +12,11 @@ public enum MoveResult
     Finished         // робот достиг end_tile
 }
 
-
+/// <summary>
+/// Скрипт движения робота.
+/// Требует наличия TileMapManager на сцене.
+/// Повесьте этот компонент на GameObject робота.
+/// </summary>
 public class RobotController : MonoBehaviour
 {
     [Header("Ссылки")]
@@ -54,6 +60,9 @@ public class RobotController : MonoBehaviour
             Debug.LogError("[RobotController] TileMapManager не найден на сцене!");
     }
 
+    // =====================================================================
+    //  ПУБЛИЧНЫЕ КОМАНДЫ
+    // =====================================================================
 
     /// <summary>Движение вперёд на n шагов.</summary>
     public void MoveForward(int n) => StartCoroutine(ExecuteForward(n));
@@ -64,6 +73,9 @@ public class RobotController : MonoBehaviour
     /// <summary>Поворот направо на n раз (каждый раз на 90°).</summary>
     public void TurnRight(int n)   => StartCoroutine(ExecuteTurn(n, +1));
 
+    // =====================================================================
+    //  КОРУТИНЫ
+    // =====================================================================
 
     private IEnumerator ExecuteForward(int steps)
     {
@@ -160,6 +172,12 @@ public class RobotController : MonoBehaviour
         // Собираем монету если заходим на coin_tile
         if (targetTile.Type == TileType.Coin)
         {
+            // Уничтожаем дочерний объект-монету
+            if (targetTile.TileObject.transform.childCount > 0)
+                Destroy(targetTile.TileObject.transform.GetChild(0).gameObject);
+            else
+                Debug.LogWarning($"[RobotController] coin_tile '{targetTile.TileObject.name}' не имеет дочернего объекта-монеты!");
+
             CoinsCollected++;
             Debug.Log($"[RobotController] Монета собрана! Всего: {CoinsCollected}");
             OnCoinCollected?.Invoke(CoinsCollected);
@@ -228,7 +246,10 @@ public class RobotController : MonoBehaviour
         IsMoving = false;
     }
 
- 
+    // =====================================================================
+    //  ВСПОМОГАТЕЛЬНОЕ
+    // =====================================================================
+
     /// <summary>Возвращает Bounds тайла с учётом всех дочерних мешей.</summary>
     private Bounds GetTileBounds(GameObject tile)
     {
