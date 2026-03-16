@@ -37,7 +37,7 @@ public class RobotController : MonoBehaviour
     public System.Action<int> OnCoinCollected;
 
     // ── Направление взгляда робота (в координатах сетки) ──────────────────
-    private Vector2Int _facing = Vector2Int.up;
+    public Vector2Int Facing { get; private set; } = Vector2Int.up;
 
     // Флаг: идёт ли сейчас анимация (блокирует новые команды)
     public bool IsMoving { get; private set; } = false;
@@ -141,7 +141,7 @@ public class RobotController : MonoBehaviour
     {
         destination = transform.position; // по умолчанию — не двигаемся
 
-        Vector2Int target     = MapManager.RobotGridPosition + _facing;
+        Vector2Int target     = MapManager.RobotGridPosition + Facing;
         TileData   targetTile = MapManager.GetTile(target);
 
         // Граница карты
@@ -199,15 +199,15 @@ public class RobotController : MonoBehaviour
         return result;
     }
 
-    /// <summary>Поворачивает вектор _facing влево/вправо и разворачивает модель.</summary>
+    /// <summary>Поворачивает вектор Facing  влево/вправо и разворачивает модель.</summary>
     private void ApplyTurn(int delta)
     {
         Vector2Int[] dirs = { Vector2Int.up, Vector2Int.right, Vector2Int.down, Vector2Int.left };
-        int idx = System.Array.IndexOf(dirs, _facing);
+        int idx = System.Array.IndexOf(dirs, Facing );
         idx = (idx + delta + dirs.Length) % dirs.Length;
-        _facing = dirs[idx];
+        Facing  = dirs[idx];
 
-        float angle = _facing switch
+        float angle = Facing switch
         {
             var d when d == Vector2Int.up    =>   0f,
             var d when d == Vector2Int.right =>  90f,
@@ -280,7 +280,7 @@ public class RobotController : MonoBehaviour
         }
     }
 
-    private string FacingName() => _facing switch
+    private string FacingName() => Facing switch
     {
         var d when d == Vector2Int.up    => "Север (вперёд)",
         var d when d == Vector2Int.right => "Восток (вправо)",
