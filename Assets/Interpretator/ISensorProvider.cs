@@ -1,4 +1,4 @@
-namespace Plunt.Interpreter.Sensors
+/*namespace Plunt.Interpreter.Sensors
 {
     /// <summary>
     /// Represents the type of instance that can be detected in front of the robot.
@@ -38,3 +38,4 @@ namespace Plunt.Interpreter.Sensors
         InstanceType GetInstanceInFront();
     }
 }
+*/

@@ -1,4 +1,4 @@
-namespace Plunt.Interpreter.Actions
+/*namespace Plunt.Interpreter.Actions
 {
     /// <summary>
     /// Represents the type of action the bot can perform.
@@ -73,3 +73,4 @@ namespace Plunt.Interpreter.Actions
         public static ActionResult Fail(string? message = null) => new ActionResult(false, message);
     }
 }
+*/
