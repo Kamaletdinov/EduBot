@@ -3849,6 +3849,63 @@ Transform:
   m_Children: []
   m_Father: {fileID: 466063799}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &880546662
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 880546663}
+  - component: {fileID: 880546664}
+  m_Layer: 0
+  m_Name: BotkaInterpreter
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &880546663
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 880546662}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.90137, y: 1.44454, z: 4.10137}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &880546664
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 880546662}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b9ca7368c1e9b1e48a4e1fa03fc61de9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Plunt.Interpreter.Tests.BotkaInterpreterDebugger
+  _testCode: "\n@start\n\n// \u0414\u0432\u0438\u0436\u0435\u043D\u0438\u0435 \u0432\u043F\u0435\u0440\u0435\u0434\n\u0432\u043F\u0435\u0440\u0435\u0434
+    5\n\n// \u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u043D\u0430 \u043C\u043E\u043D\u0435\u0442\u0443\n\u0435\u0441\u043B\u0438
+    (\u043C\u043E\u043D\u0435\u0442\u0430) {\n    \u0432\u043F\u0440\u0430\u0432\u043E
+    1\n} \u0438\u043D\u0430\u0447\u0435 {\n    \u0432\u043F\u0435\u0440\u0435\u0434
+    1\n}\n\n// \u0426\u0438\u043A\u043B for\n5 {\n    \u0432\u043F\u0435\u0440\u0435\u0434
+    1\n}\n\n// \u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u043D\u0430 \u043E\u0431\u044A\u0435\u043A\u0442
+    \u0441 \u043E\u0442\u0440\u0438\u0446\u0430\u043D\u0438\u0435\u043C\n\u0435\u0441\u043B\u0438
+    (\u043D\u0435 \u043E\u0431\u044A\u0435\u043A\u0442) {\n    \u0432\u043B\u0435\u0432\u043E
+    2\n}\n\n// \u0426\u0438\u043A\u043B while (\u0441\u0438\u043C\u0443\u043B\u044F\u0446\u0438\u044F)\n\u0435\u0441\u043B\u0438
+    (\u043F\u0443\u0441\u0442\u043E) {\n    \u043D\u0430\u0437\u0430\u0434 3\n}\n\n@end\n"
+  _currentSensorState: 0
+  _showDebugInfo: 1
+  _debugLogs: []
 --- !u!1001 &886954333
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -7799,7 +7856,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1527345501}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3a32e04b4f6e78c44af61785452f7bde, type: 3}
   m_Name: 
@@ -11048,3 +11105,4 @@ SceneRoots:
   - {fileID: 1527345503}
   - {fileID: 1635339420}
   - {fileID: 2094822109}
+  - {fileID: 880546663}
