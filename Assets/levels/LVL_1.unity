@@ -3890,10 +3890,10 @@ MonoBehaviour:
   m_GameObject: {fileID: 880546662}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b9ca7368c1e9b1e48a4e1fa03fc61de9, type: 3}
+  m_Script: {fileID: 11500000, guid: 5ac410f753c9f8f4da5a1713382ab873, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Plunt.Interpreter.Tests.BotkaInterpreterDebugger
-  _testCode: "\n@start\n\n// \u0414\u0432\u0438\u0436\u0435\u043D\u0438\u0435 \u0432\u043F\u0435\u0440\u0435\u0434\n\u0432\u043F\u0435\u0440\u0435\u0434
+  _sourceCode: "@start\n\n// \u0414\u0432\u0438\u0436\u0435\u043D\u0438\u0435 \u0432\u043F\u0435\u0440\u0435\u0434\n\u0432\u043F\u0435\u0440\u0435\u0434
     5\n\n// \u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u043D\u0430 \u043C\u043E\u043D\u0435\u0442\u0443\n\u0435\u0441\u043B\u0438
     (\u043C\u043E\u043D\u0435\u0442\u0430) {\n    \u0432\u043F\u0440\u0430\u0432\u043E
     1\n} \u0438\u043D\u0430\u0447\u0435 {\n    \u0432\u043F\u0435\u0440\u0435\u0434
@@ -3901,10 +3901,13 @@ MonoBehaviour:
     1\n}\n\n// \u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u043D\u0430 \u043E\u0431\u044A\u0435\u043A\u0442
     \u0441 \u043E\u0442\u0440\u0438\u0446\u0430\u043D\u0438\u0435\u043C\n\u0435\u0441\u043B\u0438
     (\u043D\u0435 \u043E\u0431\u044A\u0435\u043A\u0442) {\n    \u0432\u043B\u0435\u0432\u043E
-    2\n}\n\n// \u0426\u0438\u043A\u043B while (\u0441\u0438\u043C\u0443\u043B\u044F\u0446\u0438\u044F)\n\u0435\u0441\u043B\u0438
-    (\u043F\u0443\u0441\u0442\u043E) {\n    \u043D\u0430\u0437\u0430\u0434 3\n}\n\n@end\n"
+    2\n}\n\n@end"
+  _loadSimpleExample: 0
+  _loadEnglishExample: 0
+  _loadConditionsExample: 0
   _currentSensorState: 0
   _showDebugInfo: 1
+  _showCodeEditorInGame: 1
   _debugLogs: []
 --- !u!1001 &886954333
 PrefabInstance:
