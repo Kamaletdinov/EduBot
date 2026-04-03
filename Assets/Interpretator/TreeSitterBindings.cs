@@ -1,7 +1,8 @@
-/*using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
+using UnityEngine;
 
 namespace Plunt.Interpreter.Bindings
 {
@@ -27,7 +28,6 @@ namespace Plunt.Interpreter.Bindings
         internal readonly ts_node_start_point_delegate _ts_node_start_point;
         internal readonly ts_node_child_count_delegate _ts_node_child_count;
         internal readonly ts_node_child_delegate _ts_node_child;
-        internal readonly ts_node_is_error_delegate _ts_node_is_error;
 
         public bool IsReady => _parser != IntPtr.Zero && _language != IntPtr.Zero;
 
@@ -36,6 +36,11 @@ namespace Plunt.Interpreter.Bindings
             if (_libraryHandle == IntPtr.Zero)
             {
                 _libraryHandle = LoadLibrary();
+            }
+
+            if (_libraryHandle == IntPtr.Zero)
+            {
+                throw new InvalidOperationException("Failed to load native Tree-sitter library. Ensure tree-sitter-plunt.dll is present in Assets/Interpretator/bin/");
             }
 
             _getLanguage = GetExport<GetLanguageDelegate>("tree_sitter_botka");
@@ -52,7 +57,6 @@ namespace Plunt.Interpreter.Bindings
             _ts_node_start_point = GetExport<ts_node_start_point_delegate>("ts_node_start_point");
             _ts_node_child_count = GetExport<ts_node_child_count_delegate>("ts_node_child_count");
             _ts_node_child = GetExport<ts_node_child_delegate>("ts_node_child");
-            _ts_node_is_error = GetExport<ts_node_is_error_delegate>("ts_node_is_error");
 
             _language = _getLanguage();
             _parser = _ts_parser_new();
@@ -62,35 +66,128 @@ namespace Plunt.Interpreter.Bindings
         private static IntPtr LoadLibrary()
         {
             var libName = RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
-                ? "tree-sitter-plunt.dll"
+                ? "tree-sitter-plunt-v2.dll"
                 : RuntimeInformation.IsOSPlatform(OSPlatform.OSX)
                     ? "libtree-sitter-plunt.dylib"
                     : "libtree-sitter-plunt.so";
 
-            var basePath = AppContext.BaseDirectory;
-            var libPath = Path.Combine(basePath, "bin", libName);
-
-            if (!File.Exists(libPath))
-                libPath = Path.Combine(basePath, libName);
-
-            if (File.Exists(libPath))
+            // Try multiple paths for Unity compatibility
+            var possiblePaths = new List<string>
             {
-                return NativeLibrary.Load(libPath);
+                // Unity Editor: Application.dataPath already points to Assets folder
+                Path.Combine(Application.dataPath, "Interpretator", "bin", libName),
+                // Unity Player: streaming assets or relative path
+                Path.Combine(Application.dataPath, "..", "Interpretator", "bin", libName),
+                // Fallback: next to the assembly
+                Path.Combine(AppContext.BaseDirectory, "bin", libName),
+                // Direct in base directory
+                Path.Combine(AppContext.BaseDirectory, libName),
+                // Absolute path for development
+                Path.Combine(Directory.GetCurrentDirectory(), "Assets", "Interpretator", "bin", libName)
+            };
+
+            foreach (var libPath in possiblePaths)
+            {
+                if (File.Exists(libPath))
+                {
+                    return NativeLoadLibrary(libPath);
+                }
             }
 
-            throw new FileNotFoundException($"Native library not found: {libPath}");
+            // Log all attempted paths for debugging
+            var attemptedPaths = string.Join("; ", possiblePaths);
+            throw new FileNotFoundException(
+                $"Native library '{libName}' not found. " +
+                $"Attempted paths: {attemptedPaths}");
         }
 
         private T GetExport<T>(string name)
         {
-            var addr = NativeLibrary.GetExport(_libraryHandle, name);
+            if (_libraryHandle == IntPtr.Zero)
+            {
+                throw new InvalidOperationException("Native library not loaded");
+            }
+            
+            var addr = GetExportAddress(_libraryHandle, name);
+            
+            if (addr == IntPtr.Zero)
+            {
+                throw new EntryPointNotFoundException($"Export '{name}' not found in native library");
+            }
+            
             return Marshal.GetDelegateForFunctionPointer<T>(addr);
+        }
+
+        [DllImport("kernel32", SetLastError = true, BestFitMapping = false, ThrowOnUnmappableChar = true)]
+        private static extern IntPtr LoadLibraryA(string lpFileName);
+
+        [DllImport("kernel32", SetLastError = true, BestFitMapping = false, ThrowOnUnmappableChar = true)]
+        private static extern IntPtr GetProcAddress(IntPtr hModule, string lpProcName);
+
+        [DllImport("dl.so", EntryPoint = "dlopen")]
+        private static extern IntPtr dlopen(string fileName, int flags);
+
+        [DllImport("dl.so", EntryPoint = "dlsym")]
+        private static extern IntPtr dlsym(IntPtr handle, string symbol);
+
+        private static IntPtr NativeLoadLibrary(string path)
+        {
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            {
+                var handle = LoadLibraryA(path);
+                if (handle == IntPtr.Zero)
+                {
+                    var error = Marshal.GetLastWin32Error();
+                    throw new InvalidOperationException(
+                        $"Failed to load native library '{path}'. Win32 error code: {error}. " +
+                        $"Ensure the library and its dependencies are available.");
+                }
+                return handle;
+            }
+            else if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
+            {
+                var handle = dlopen(path, 1); // RTLD_LAZY
+                if (handle == IntPtr.Zero)
+                {
+                    throw new InvalidOperationException($"Failed to load native library '{path}' on Linux");
+                }
+                return handle;
+            }
+            else if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
+            {
+                var handle = dlopen(path, 1); // RTLD_LAZY
+                if (handle == IntPtr.Zero)
+                {
+                    throw new InvalidOperationException($"Failed to load native library '{path}' on macOS");
+                }
+                return handle;
+            }
+            return IntPtr.Zero;
+        }
+
+        private static IntPtr GetExportAddress(IntPtr libraryHandle, string name)
+        {
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            {
+                return GetProcAddress(libraryHandle, name);
+            }
+            else
+            {
+                return dlsym(libraryHandle, name);
+            }
         }
 
         public TreeSitterTree Parse(string sourceCode)
         {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            ArgumentException.ThrowIfNullOrEmpty(sourceCode);
+            if (_disposed)
+            {
+                throw new ObjectDisposedException(nameof(TreeSitterBinding));
+            }
+
+            if (string.IsNullOrEmpty(sourceCode))
+            {
+                throw new ArgumentException("Source code cannot be null or empty", nameof(sourceCode));
+            }
 
             // Use UTF-8 encoding (TSInputEncodingUTF8 = 0)
             var treePtr = _ts_parser_parse_string_encoding(_parser, IntPtr.Zero, sourceCode, (uint)sourceCode.Length, 0);
@@ -128,7 +225,6 @@ namespace Plunt.Interpreter.Bindings
         internal delegate TSPoint ts_node_start_point_delegate(TSNode node);
         internal delegate uint ts_node_child_count_delegate(TSNode node);
         internal delegate TSNode ts_node_child_delegate(TSNode node, uint index);
-        internal delegate bool ts_node_is_error_delegate(TSNode node);
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -220,7 +316,7 @@ namespace Plunt.Interpreter.Bindings
         public string Text => _sourceCode.Substring(_startByte, _endByte - _startByte);
         public int StartLine => (int)_binding._ts_node_start_point(_tsNode).Row;
         public int StartColumn => (int)_binding._ts_node_start_point(_tsNode).Column;
-        public bool IsError => _binding._ts_node_is_error(_tsNode);
+        public bool IsError => Type == "ERROR";
         public int ChildCount => (int)_binding._ts_node_child_count(_tsNode);
 
         public IEnumerable<TreeSitterNode> Children
@@ -238,4 +334,3 @@ namespace Plunt.Interpreter.Bindings
         }
     }
 }
-*/
