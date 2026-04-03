@@ -18,7 +18,7 @@ public class MainMenu : MonoBehaviour
 
     public void OpenSettings()
     {
-        // Пока просто выводим сообщение, потом заменим на открытие панели настроек
+        SceneManager.LoadScene(8);
         Debug.Log("Settings opened");
     }
 

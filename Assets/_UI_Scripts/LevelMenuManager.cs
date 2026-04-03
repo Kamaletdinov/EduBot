@@ -15,6 +15,9 @@ public class LevelMenuManager : MonoBehaviour
     [SerializeField] private int totalLevels = 5;
     [SerializeField] private int firstLevelBuildIndex = 2;
 
+    public Sprite starFull;
+    public Sprite starEmpty;
+
     void Start()
     {
         CreateLevelButtons();
@@ -46,15 +49,18 @@ public class LevelMenuManager : MonoBehaviour
 
         // naming the button
         TextMeshProUGUI buttonText = btnObj.GetComponentInChildren<TextMeshProUGUI>();
-        if (buttonText != null)
+        if (buttonText != null) 
             buttonText.text = levelNumber.ToString();
 
-        // without stars now
-        SetStars(btnObj, 0);
+        int stars = ProgressManager.LoadStars(levelNumber);
+        SetStars(btnObj, stars);
 
         Button btn = btnObj.GetComponent<Button>();
         if (btn != null)
+        {
+            // btn.interactable = (levelNumber <= ProgressManager.GetUnlockedLevel());
             btn.onClick.AddListener(() => LoadLevel(levelNumber));
+        }
     }
 
     void ClearRow(Transform row)
@@ -67,8 +73,15 @@ public class LevelMenuManager : MonoBehaviour
 
     void SetStars(GameObject button, int starsCount)
     {
-        // Позже: Ищем три звезды внутри кнопки (например, по имени или по тегу),
-        // найти три Image, установить им спрайт в зависимости от starsCount.
+        Image[] images = button.GetComponentsInChildren<Image>();
+
+        Image star1 = System.Array.Find(images, img => img.name == "star1");
+        Image star2 = System.Array.Find(images, img => img.name == "star2");
+        Image star3 = System.Array.Find(images, img => img.name == "star3");
+
+        star1.sprite = starsCount >= 1 ? starFull : starEmpty;
+        star2.sprite = starsCount >= 2 ? starFull : starEmpty;
+        star3.sprite = starsCount >= 3 ? starFull : starEmpty;
     }
 
     void LoadLevel(int levelIndex)

@@ -1,16 +1,78 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+using TMPro;
 
 public class VictoryScreen : MonoBehaviour
 {
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
+    [Header("UI References")]
+    public Button nextLevelButton;
+    public Button levelMenuButton;
+    public Image[] stars;
+    public Sprite starFull;
+    public Sprite starEmpty;
+
+    [Header("Scene Indices")]
+    public int firstLevelBuildIndex = 2;
+    public int totalLevels = 5;
+
+    private int currentLevel;
+
     void Start()
     {
-        
+        currentLevel = GameData.currentLevelIndex;
+        if (currentLevel == 0) currentLevel = 1;
+
+        SetStars(3);
+
+        if (currentLevel >= totalLevels)
+        {
+            nextLevelButton.interactable = false;
+            TextMeshProUGUI btnText = nextLevelButton.GetComponentInChildren<TextMeshProUGUI>();
+            if (btnText != null) btnText.text = "Все уровни пройдены";
+        }
     }
 
-    // Update is called once per frame
-    void Update()
+    // count of stars
+    public void SetStars(int earnedStars)
     {
-        
+        for (int i = 0; i < stars.Length; i++)
+        {
+            if (i < earnedStars)
+            {
+                stars[i].sprite = starFull;
+            }
+            else
+            {
+                stars[i].sprite = starEmpty;
+            }
+        }
+    }
+
+    public void OnNextLevel()
+    {
+        int currentSceneIndex = firstLevelBuildIndex + (currentLevel - 1);
+        int nextSceneIndex = currentSceneIndex + 1;
+        int lastLevelIndex = firstLevelBuildIndex + totalLevels - 1;
+
+        if (currentLevel < totalLevels)
+        {
+            GameData.currentLevelIndex = currentLevel + 1;
+            SceneManager.LoadScene(nextSceneIndex);
+        }
+        else
+        {
+            OnLevelMenu();
+        }
+    }
+
+    public void OnLevelMenu()
+    {
+        SceneManager.LoadScene("LevelMenu");
+    }
+
+    public void OnMenu()
+    {
+        SceneManager.LoadScene(0);
     }
 }
