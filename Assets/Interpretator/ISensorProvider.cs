@@ -1,4 +1,4 @@
-/*namespace Plunt.Interpreter.Sensors
+namespace Plunt.Interpreter.Sensors
 {
     /// <summary>
     /// Represents the type of instance that can be detected in front of the robot.
@@ -37,5 +37,44 @@
         /// </summary>
         InstanceType GetInstanceInFront();
     }
+
+    /// <summary>
+    /// Mock implementation of ISensorProvider for testing purposes.
+    /// </summary>
+    public class MockSensorProvider : ISensorProvider
+    {
+        private InstanceType _currentInstance = InstanceType.None;
+
+        /// <summary>
+        /// Sets the current instance type in front of the robot.
+        /// </summary>
+        public void SetInstance(InstanceType instance)
+        {
+            _currentInstance = instance;
+        }
+
+        /// <inheritdoc/>
+        public bool IsCoinInFront()
+        {
+            return _currentInstance == InstanceType.Coin;
+        }
+
+        /// <inheritdoc/>
+        public bool IsObjectInFront()
+        {
+            return _currentInstance == InstanceType.Object;
+        }
+
+        /// <inheritdoc/>
+        public bool IsSpaceInFront()
+        {
+            return _currentInstance == InstanceType.Space;
+        }
+
+        /// <inheritdoc/>
+        public InstanceType GetInstanceInFront()
+        {
+            return _currentInstance;
+        }
+    }
 }
-*/

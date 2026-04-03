@@ -1,4 +1,4 @@
-/*using System;
+using System;
 using System.Collections.Generic;
 using Plunt.Interpreter.Actions;
 using Plunt.Interpreter.Bindings;
@@ -325,7 +325,7 @@ namespace Plunt.Interpreter.Core
 
             // Get the actual instance text (could be English or Russian)
             var instanceText = instanceNode.Text.ToLower().Trim();
-            
+
             // Map both English and Russian keywords to the same check
             bool result = instanceText switch
             {
@@ -371,4 +371,3 @@ namespace Plunt.Interpreter.Core
         }
     }
 }
-*/
