@@ -1,28 +1,52 @@
 using UnityEngine;
 using System.Collections;
+using Plunt.Interpreter.Tests;
 
 public class AlgorithmEvaluator : MonoBehaviour
 {
     [Header("References")]
     [SerializeField] private GigaChatAPI api;
-    [SerializeField] private AlgorithmStorage storage;
+    [SerializeField] private BotkaInterpreterDebugger debugger;
+    [SerializeField] private AlgorithmGrader grader;
+
+    private string lastCode;
+    private int lastStars;
 
     [ContextMenu("Evaluate Algorithm")]
     public void Evaluate()
     {
-        if (api == null) { Debug.LogError("API not assigned"); return; }
-        if (storage == null) { Debug.LogError("Storage not assigned"); return; }
-        
+        if (api == null || debugger == null || grader == null)
+        {
+            Debug.LogError("References not set!");
+            return;
+        }
+
         StartCoroutine(EvaluateRoutine());
     }
 
     private IEnumerator EvaluateRoutine()
     {
-        string algorithm = storage.GetAlgorithm();
-        Debug.Log("Sending algorithm:\n" + algorithm);
+        string code = debugger.GetSourceCode();
+
+        lastCode = code;
+        lastStars = grader.Evaluate(code);
+
+        string payload =
+        $@"Algorithm:
+        {code}
+
+        Analysis:
+        TotalCommands: {grader.TotalCommands}
+        Loops: {grader.LoopCount}
+        Ifs: {grader.IfCount}
+        Complexity: {grader.ComplexityScore}
+
+        Stars: {lastStars}/3";
+
+        Debug.Log("Sending to AI:\n" + payload);
 
         yield return api.SendAlgorithm(
-            algorithm,
+            payload,
             OnSuccess,
             OnError
         );
@@ -30,12 +54,23 @@ public class AlgorithmEvaluator : MonoBehaviour
 
     private void OnSuccess(string response)
     {
-        Debug.Log("=== AI EVALUATION ===");
+        
+        Debug.Log("=== AI SUGGESTIONS ===");
         Debug.Log(response);
+
+        int levelIndex = GameData.currentLevelIndex;
+
+        ProgressManager.SaveStars(levelIndex, lastStars);
+        ProgressManager.SaveAlgorithm(levelIndex, lastCode);
+        ProgressManager.SaveComment(levelIndex, response);
+
+        Debug.Log("Result saved!");
+
     }
 
     private void OnError(string error)
     {
-        Debug.LogError($"Evaluation failed: {error}");
+        Debug.LogError(error);
     }
+
 }

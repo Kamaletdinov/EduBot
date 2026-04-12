@@ -88,34 +88,44 @@ public class GigaChatAPI : MonoBehaviour
 
     private IEnumerator ProceedWithAlgorithm(string algorithm, Action<string> onSuccess, Action<string> onError)
     {
-        string systemPrompt = @"Ты — эксперт по оценке алгоритмов для образовательной игры с роботом.
-Проанализируй код и верни ответ СТРОГО в следующем формате:
+        string systemPrompt = @"Ты помощник по оптимизации алгоритмов робота.
 
-SCORE: X/10
-PROBLEMS:
-- проблема 1
-- проблема 2
-OPTIMIZATIONS:
-- совет 1
-- совет 2
-COMMENT: краткий общий комментарий";
+    Тебе даётся:
+    - алгоритм
+    - его анализ
 
-        string userContent = $"Algorithm to evaluate:\n```\n{algorithm}\n```";
+    НЕ оценивай алгоритм.
+    НЕ ставь баллы.
+
+    Только анализируй и помогай улучшить.
+
+    Формат ответа:
+
+    PROBLEMS:
+    - ...
+
+    OPTIMIZATIONS:
+    - ...
+
+    COMMENT:
+    ...";
+
+        string userContent = $"Algorithm:\n{algorithm}";
 
         string json = $@"{{
-  ""model"": ""GigaChat"",
-  ""messages"": [
-    {{
-      ""role"": ""system"",
-      ""content"": {EscapeJson(systemPrompt)}
-    }},
-    {{
-      ""role"": ""user"", 
-      ""content"": {EscapeJson(userContent)}
-    }}
-  ],
-  ""temperature"": 0.3
-}}";
+    ""model"": ""GigaChat"",
+    ""messages"": [
+        {{
+        ""role"": ""system"",
+        ""content"": {EscapeJson(systemPrompt)}
+        }},
+        {{
+        ""role"": ""user"",
+        ""content"": {EscapeJson(userContent)}
+        }}
+    ],
+    ""temperature"": 0.2
+    }}";
 
         byte[] bodyRaw = Encoding.UTF8.GetBytes(json);
 
@@ -123,29 +133,24 @@ COMMENT: краткий общий комментарий";
         {
             request.uploadHandler = new UploadHandlerRaw(bodyRaw);
             request.downloadHandler = new DownloadHandlerBuffer();
+
             request.SetRequestHeader("Authorization", "Bearer " + accessToken);
             request.SetRequestHeader("Content-Type", "application/json");
             request.SetRequestHeader("Accept", "application/json");
+
             request.certificateHandler = new CertificateBypass();
 
             yield return request.SendWebRequest();
 
             if (request.result == UnityWebRequest.Result.Success)
             {
-                try
-                {
-                    string response = ParseGigaChatResponse(request.downloadHandler?.text);
-                    Debug.Log("[GigaChat] Ответ:\n" + response);
-                    onSuccess?.Invoke(response);
-                }
-                catch (Exception ex)
-                {
-                    HandleError($"Ошибка парсинга ответа: {ex.Message}", onError);
-                }
+                string response = ParseGigaChatResponse(request.downloadHandler.text);
+                Debug.Log("[GigaChat] Ответ:\n" + response);
+                onSuccess?.Invoke(response);
             }
             else
             {
-                string errorMsg = $"API error: {request.error} | Response: {request.downloadHandler?.text}";
+                string errorMsg = $"API error: {request.error}\n{request.downloadHandler.text}";
                 HandleError(errorMsg, onError);
             }
         }
