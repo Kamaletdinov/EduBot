@@ -66,6 +66,10 @@ public class AlgorithmEvaluator : MonoBehaviour
 
         Debug.Log("Result saved!");
 
+        // Действительно ли прогрузка после подсчета нужна?
+        // Не забыть прописать вызов этой процедуры после достижения финиша роботом
+        //SceneManager.LoadScene("VictoryScene");
+
     }
 
     private void OnError(string error)

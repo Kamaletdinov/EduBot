@@ -22,6 +22,12 @@ public class MainMenu : MonoBehaviour
         Debug.Log("Settings opened");
     }
 
+    public void OpenResults()
+    {
+        SceneManager.LoadScene(9);
+        Debug.Log("Results opened");
+    }
+
     // Update is called once per frame
     void Update()
     {

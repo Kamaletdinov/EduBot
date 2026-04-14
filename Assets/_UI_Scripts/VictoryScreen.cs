@@ -12,6 +12,9 @@ public class VictoryScreen : MonoBehaviour
     public Sprite starFull;
     public Sprite starEmpty;
 
+    [Header("AI UI")]
+    public TextMeshProUGUI commentText;
+
     [Header("Scene Indices")]
     public int firstLevelBuildIndex = 2;
     public int totalLevels = 5;
@@ -23,13 +26,21 @@ public class VictoryScreen : MonoBehaviour
         currentLevel = GameData.currentLevelIndex;
         if (currentLevel == 0) currentLevel = 1;
 
-        SetStars(3);
+        var result = ProgressManager.GetLevelResult(currentLevel);
+        SetStars(result.stars);
+
+        if (commentText != null)
+        {
+            commentText.text = string.IsNullOrEmpty(result.comment)
+                ? "РќРµС‚ СЂРµРєРѕРјРµРЅРґР°С†РёР№"
+                : result.comment;
+        }
 
         if (currentLevel >= totalLevels)
         {
             nextLevelButton.interactable = false;
             TextMeshProUGUI btnText = nextLevelButton.GetComponentInChildren<TextMeshProUGUI>();
-            if (btnText != null) btnText.text = "Все уровни пройдены";
+            if (btnText != null) btnText.text = "пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ";
         }
     }
 
