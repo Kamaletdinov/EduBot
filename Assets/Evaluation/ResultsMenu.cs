@@ -1,49 +1,48 @@
 using UnityEngine;
-using TMPro;
 using UnityEngine.UI;
+using TMPro;
+using UnityEngine.SceneManagement;
 
 public class ResultsMenu : MonoBehaviour
 {
-    [Header("UI")]
-    [SerializeField] private TextMeshProUGUI levelText;
-    [SerializeField] private TextMeshProUGUI algorithmText;
-    [SerializeField] private TextMeshProUGUI commentText;
-    [SerializeField] private TextMeshProUGUI starsText;
+    [Header("Setup")]
+    [SerializeField] private GameObject levelItemPrefab;
+    [SerializeField] private Transform container;
 
-    [Header("Navigation")]
-    [SerializeField] private int currentLevel = 1;
     [SerializeField] private int totalLevels = 5;
 
     void Start()
     {
-        ShowLevel(currentLevel);
+        GenerateLevels();
     }
 
-    public void NextLevel()
+    void GenerateLevels()
     {
-        if (currentLevel < totalLevels)
+        for (int i = 1; i <= totalLevels; i++)
         {
-            currentLevel++;
-            ShowLevel(currentLevel);
+            CreateLevelItem(i);
         }
     }
 
-    public void PrevLevel()
+    void CreateLevelItem(int level)
     {
-        if (currentLevel > 1)
-        {
-            currentLevel--;
-            ShowLevel(currentLevel);
-        }
-    }
+        GameObject item = Instantiate(levelItemPrefab, container);
 
-    void ShowLevel(int level)
-    {
         var result = ProgressManager.GetLevelResult(level);
+        int unlocked = ProgressManager.GetUnlockedLevel();
 
-        levelText.text = $"Level {level}";
-        algorithmText.text = result.algorithm;
-        commentText.text = result.comment;
-        starsText.text = $"⭐ {result.stars}/3";
+        var ui = item.GetComponent<LevelItemUI>();
+
+        ui.Setup(
+            level,
+            result.stars,
+            level > unlocked
+        );
     }
+
+    public void BackToMainMenu()
+    {
+        SceneManager.LoadScene(0); // индекс MainMenu (надо смотреть сцену саму)
+    }
+
 }
