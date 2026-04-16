@@ -8,11 +8,15 @@ public class LevelEnd : MonoBehaviour
 
         int levelIndex = GameData.currentLevelIndex;
         ProgressManager.SaveStars(levelIndex, stars);
+        Debug.Log($"Сохраняем звёзды для уровня {levelIndex}: {stars}");
+        
         ProgressManager.UnlockNextLevel(levelIndex);
+        Debug.Log($"Новый разблокированный уровень: {ProgressManager.GetUnlockedLevel()}");
 
         GameData.earnedStars = stars;
+        Debug.Log($"Загрузка VictoryScreen, уровень {levelIndex}, звёзд {stars}");
         SceneManager.LoadScene("VictoryScreen"); 
-             
+        
         //здесь ещё будет сохранение прогресса (код игрока)
     }
 
