@@ -5,13 +5,15 @@ using TMPro;
 public class LevelItemUI : MonoBehaviour
 {
     public TextMeshProUGUI levelText;
+    public TextMeshProUGUI algorithmText;
+    public TextMeshProUGUI commentText;
+
     public Image[] stars;
-    public GameObject lockOverlay;
 
     public Sprite starFull;
     public Sprite starEmpty;
 
-    public void Setup(int level, int starsCount, bool locked)
+    public void Setup(int level, int starsCount, string algorithm, string comment)
     {
         levelText.text = $"Level {level}";
 
@@ -20,6 +22,15 @@ public class LevelItemUI : MonoBehaviour
             stars[i].sprite = (i < starsCount) ? starFull : starEmpty;
         }
 
-        lockOverlay.SetActive(locked);
+        if (starsCount == 0)
+        {
+            algorithmText.text = "";
+            commentText.text = "";
+        }
+        else
+        {
+            algorithmText.text = algorithm;
+            commentText.text = comment;
+        }
     }
 }

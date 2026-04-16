@@ -88,44 +88,65 @@ public class GigaChatAPI : MonoBehaviour
 
     private IEnumerator ProceedWithAlgorithm(string algorithm, Action<string> onSuccess, Action<string> onError)
     {
-        string systemPrompt = @"Ты помощник по оптимизации алгоритмов робота.
+        string systemPrompt = @"Ты анализируешь алгоритмы в обучающей игре с роботом.
 
-    Тебе даётся:
-    - алгоритм
-    - его анализ
+            Язык алгоритма ОПРЕДЕЛЁН СТРОГО:
 
-    НЕ оценивай алгоритм.
-    НЕ ставь баллы.
+            Команды:
+            - вперед N / forward N — движение вперёд
+            - назад N / backward N — движение назад
+            - влево N / left N — поворот влево
+            - вправо N / right N — поворот вправо
 
-    Только анализируй и помогай улучшить.
+            Условия:
+            - если (условие) { ... }
+            - иначе { ... }
 
-    Формат ответа:
+            Циклы:
+            - N { ... }  — повторить блок N раз
 
-    PROBLEMS:
-    - ...
+            ВАЖНО:
+            - НЕ придумывай другие конструкции (например for, while)
+            - НЕ анализируй корректность
+            - НЕ ищи баги или бесконечные циклы
 
-    OPTIMIZATIONS:
-    - ...
+            Твоя задача:
+            оценить ТОЛЬКО эффективность решения.
 
-    COMMENT:
-    ...";
+            Смотри на:
+            - лишние команды
+            - повторяющиеся действия
+            - можно ли заменить повторения циклом
+            - лишние повороты
+
+            Формат ответа строго:
+
+            PROBLEMS:
+            - ...
+
+            OPTIMIZATIONS:
+            - ...
+
+            COMMENT:
+            Короткий совет игроку";
 
         string userContent = $"Algorithm:\n{algorithm}";
 
         string json = $@"{{
-    ""model"": ""GigaChat"",
-    ""messages"": [
-        {{
-        ""role"": ""system"",
-        ""content"": {EscapeJson(systemPrompt)}
-        }},
-        {{
-        ""role"": ""user"",
-        ""content"": {EscapeJson(userContent)}
-        }}
-    ],
-    ""temperature"": 0.2
-    }}";
+            ""model"": ""GigaChat"",
+            ""messages"": [
+                {{
+                ""role"": ""system"",
+                ""content"": {EscapeJson(systemPrompt)}
+                }},
+                
+                {{
+                ""role"": ""user"",
+                ""content"": {EscapeJson(userContent)}
+                }}
+            ],
+            ""temperature"": 0.2
+            }}";
 
         byte[] bodyRaw = Encoding.UTF8.GetBytes(json);
 

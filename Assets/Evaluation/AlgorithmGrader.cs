@@ -6,12 +6,17 @@ public class AlgorithmGrader : MonoBehaviour
     public int Stars { get; private set; }
 
     public float ComplexityScore { get; private set; }
-
     public int TotalCommands { get; private set; }
     public int LoopCount { get; private set; }
     public int IfCount { get; private set; }
     public int MoveCommands { get; private set; }
     public int TurnCommands { get; private set; }
+    public int MissedCoins { get; set; }
+
+    [SerializeField] private float baseThresholdEasy = 5f;
+    [SerializeField] private float baseThresholdMedium = 10f;
+    [SerializeField] private float difficultyGrowth = 1.5f;
+    private int missedCoins = 0;
 
     public int Evaluate(string code)
     {
@@ -76,6 +81,8 @@ public class AlgorithmGrader : MonoBehaviour
             ComplexityScore += localCost;
         }
 
+        ComplexityScore += MissedCoins * 2f;
+
         Stars = CalculateStars();
 
         Debug.Log($"[Grader] Complexity: {ComplexityScore}");
@@ -88,10 +95,17 @@ public class AlgorithmGrader : MonoBehaviour
 
     private int CalculateStars()
     {
-        if (ComplexityScore <= 5f)
+        int level = GameData.currentLevelIndex;
+
+        float multiplier = 1f + (level - 1) * difficultyGrowth;
+
+        float easyThreshold = baseThresholdEasy * multiplier;
+        float mediumThreshold = baseThresholdMedium * multiplier;
+
+        if (ComplexityScore <= easyThreshold)
             return 3;
 
-        if (ComplexityScore <= 10f)
+        if (ComplexityScore <= mediumThreshold)
             return 2;
 
         return 1;
@@ -107,4 +121,10 @@ public class AlgorithmGrader : MonoBehaviour
         MoveCommands = 0;
         TurnCommands = 0;
     }
+
+    public void SetMissedCoins(int value)
+    {
+        missedCoins = value;
+    }
+
 }

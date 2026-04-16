@@ -463,14 +463,14 @@ PrefabInstance:
     - target: {fileID: 5091612939725339148, guid: 689abdd252c80cb45a7be3f64353b810, type: 3}
       propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Target
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 238732453}
     - target: {fileID: 5091612939725339148, guid: 689abdd252c80cb45a7be3f64353b810, type: 3}
       propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_MethodName
-      value: BackToMenu
+      value: BackToMainMenu
       objectReference: {fileID: 0}
     - target: {fileID: 5091612939725339148, guid: 689abdd252c80cb45a7be3f64353b810, type: 3}
       propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_TargetAssemblyTypeName
-      value: SettingsManager, Assembly-CSharp
+      value: ResultsMenu, Assembly-CSharp
       objectReference: {fileID: 0}
     - target: {fileID: 5117982770278579402, guid: 689abdd252c80cb45a7be3f64353b810, type: 3}
       propertyPath: m_Name
@@ -570,6 +570,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1226101703}
+  - component: {fileID: 1226101704}
   m_Layer: 5
   m_Name: ResultsPanel
   m_TagString: Untagged
@@ -584,18 +585,42 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1226101702}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1633510015}
+  m_Father: {fileID: 1427197389}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -15.007507, y: -709.3121}
-  m_SizeDelta: {x: 891.6404, y: 1042.6227}
+  m_AnchoredPosition: {x: -10.089798, y: -106.98768}
+  m_SizeDelta: {x: 891.6404, y: 848.598}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &1226101704
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1226101702}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a8695521f0d02e499659fee002a26c2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.GridLayoutGroup
+  m_Padding:
+    m_Left: 0
+    m_Right: 0
+    m_Top: 0
+    m_Bottom: 0
+  m_ChildAlignment: 0
+  m_StartCorner: 0
+  m_StartAxis: 0
+  m_CellSize: {x: 300, y: 300}
+  m_Spacing: {x: 20, y: 20}
+  m_Constraint: 1
+  m_ConstraintCount: 3
 --- !u!1 &1427197385
 GameObject:
   m_ObjectHideFlags: 0
@@ -693,6 +718,7 @@ RectTransform:
   - {fileID: 1048384666}
   - {fileID: 565845147}
   - {fileID: 1633510015}
+  - {fileID: 1226101703}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -866,13 +892,12 @@ RectTransform:
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 1226101703}
+  m_Children: []
   m_Father: {fileID: 1427197389}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 4.9177, y: 656}
+  m_AnchoredPosition: {x: 4.9177, y: 413}
   m_SizeDelta: {x: 209.8353, y: 50}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1633510016

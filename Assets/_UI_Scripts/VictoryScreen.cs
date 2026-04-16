@@ -29,16 +29,38 @@ public class VictoryScreen : MonoBehaviour
         var result = ProgressManager.GetLevelResult(currentLevel);
         SetStars(result.stars);
 
+        LoadResults();
+        HandleNextButton();
+
+    }
+
+    void LoadResults()
+    {
+        var result = ProgressManager.GetLevelResult(currentLevel);
+
+        int starsToShow = result.stars;
+
+        if (starsToShow <= 0)
+        {
+            starsToShow = ProgressManager.LoadStars(currentLevel);
+        }
+
+        SetStars(starsToShow);
+
         if (commentText != null)
         {
             commentText.text = string.IsNullOrEmpty(result.comment)
                 ? "Нет рекомендаций"
                 : result.comment;
         }
+    }
 
+    void HandleNextButton()
+    {
         if (currentLevel >= totalLevels)
         {
             nextLevelButton.interactable = false;
+
             TextMeshProUGUI btnText = nextLevelButton.GetComponentInChildren<TextMeshProUGUI>();
             if (btnText != null) btnText.text = "��� ������ ��������";
         }

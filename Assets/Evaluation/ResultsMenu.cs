@@ -36,13 +36,14 @@ public class ResultsMenu : MonoBehaviour
         ui.Setup(
             level,
             result.stars,
-            level > unlocked
+            result.algorithm,
+            result.comment
         );
     }
 
     public void BackToMainMenu()
     {
-        SceneManager.LoadScene(0); // индекс MainMenu (надо смотреть сцену саму)
+        SceneManager.LoadScene(0);
     }
 
 }
