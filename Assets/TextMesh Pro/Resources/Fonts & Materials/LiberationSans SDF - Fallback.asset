@@ -6042,6 +6042,7 @@ MonoBehaviour:
           m_XAdvance: 0
           m_YAdvance: 0
       m_FeatureLookupFlags: 0
+
     - m_FirstAdjustmentRecord:
         m_GlyphIndex: 971
         m_GlyphValueRecord:

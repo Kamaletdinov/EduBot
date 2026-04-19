@@ -642,5 +642,11 @@ if (not obj) {
         }
 
         #endregion
+
+        public string GetSourceCode()
+        {
+            return _sourceCode;
+        }
+
     }
 }
