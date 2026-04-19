@@ -44,4 +44,28 @@ public static class ProgressManager
         PlayerPrefs.DeleteAll();
         PlayerPrefs.Save();
     }
+
+    // методы для сохранения кода игрока
+    public static void SaveCode(int levelIndex, string code)
+    {
+        PlayerPrefs.SetString("LevelCode_" + levelIndex, code);
+        PlayerPrefs.Save(); // сразу записываем на диск
+    }
+
+    public static string LoadCode(int levelIndex)
+    {
+        return PlayerPrefs.GetString("LevelCode_" + levelIndex, "");
+    }
+
+    public static void ResetGameProgress()
+    {
+        // Удаляем звёзды и код для всех уровней (например, для 5 уровней)
+        for (int i = 1; i <= 5; i++)
+        {
+            PlayerPrefs.DeleteKey(STARS_PREFIX + i);
+            PlayerPrefs.DeleteKey("LevelCode_" + i);
+        }
+        PlayerPrefs.DeleteKey(UNLOCKED_KEY);
+        PlayerPrefs.Save();
+    }
 }

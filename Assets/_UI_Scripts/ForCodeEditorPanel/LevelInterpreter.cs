@@ -50,6 +50,20 @@ public class LevelInterpreter : MonoBehaviour
         // Подсчёт монет на уровне
         totalCoins = CountTotalCoins();
 
+        /// <summary>
+        /// Для сохранения кода
+        /// </summary>
+        /// <returns></returns>
+        
+        // Подписка на изменение текста
+        codeInput.onValueChanged.AddListener(OnCodeChanged);
+        // Загрузка сохранённого кода для текущего уровня
+        string savedCode = ProgressManager.LoadCode(GameData.currentLevelIndex);
+        if (!string.IsNullOrEmpty(savedCode))
+        {
+            codeInput.text = savedCode;
+        }
+
         robot.OnCoinCollected += OnCoinCollected;
         robot.OnCommandDone += OnRobotCommandDone;
 
@@ -73,6 +87,9 @@ public class LevelInterpreter : MonoBehaviour
             robot.OnCommandDone -= OnRobotCommandDone;
             robot.OnStepDone -= OnRobotStepDone;
         }
+
+        if (codeInput != null) 
+            codeInput.onValueChanged.RemoveListener(OnCodeChanged);
     }
 
     //тест
@@ -125,6 +142,7 @@ public class LevelInterpreter : MonoBehaviour
         Debug.Log($"CompleteLevelSuccess: levelEnd = {levelEnd?.name ?? "null"}, isRunning = {isRunning}");
         if (levelEnd != null)
         {
+            ProgressManager.SaveCode(GameData.currentLevelIndex, codeInput.text); // страховочное сохранение кода уровня
             int stars = CalculateStars();
             Debug.Log($"Вызов levelEnd.CompleteLevel со звёздами {stars}");
             levelEnd.CompleteLevel(stars);
@@ -476,5 +494,14 @@ public class LevelInterpreter : MonoBehaviour
         isCompleting = false;
         // Загружаем главное меню
         SceneManager.LoadScene(0);
+    }
+    /// <summary>
+    /// Для сохранения кода
+    /// </summary>
+    /// <returns></returns>
+    private void OnCodeChanged(string newCode)
+    {
+        // Сохраняем код при каждом изменении
+        ProgressManager.SaveCode(GameData.currentLevelIndex, newCode);
     }
 }
