@@ -4,11 +4,11 @@ public static class ProgressManager
 {
     private const string STARS_PREFIX = "LevelStars_";
     private const string UNLOCKED_KEY = "UnlockedLevel";
-
     private const string ALGO_PREFIX = "LevelAlgo_";
     private const string COMMENT_PREFIX = "LevelComment_";
+    private const string CODE_PREFIX = "LevelCode_"; // для совместимости со старыми сохранениями
 
-    // save the stars (only if there are more new ones, in case of repeated passage)
+    // ==================== ЗВЁЗДЫ ====================
     public static void SaveStars(int levelIndex, int stars)
     {
         int current = LoadStars(levelIndex);
@@ -19,13 +19,12 @@ public static class ProgressManager
         }
     }
 
-    // displaying stars
     public static int LoadStars(int levelIndex)
     {
         return PlayerPrefs.GetInt(STARS_PREFIX + levelIndex, 0);
     }
 
-    // unlock next level in the end of actual
+    // ==================== РАЗБЛОКИРОВКА УРОВНЕЙ ====================
     public static void UnlockNextLevel(int completedLevel)
     {
         int maxUnlocked = PlayerPrefs.GetInt(UNLOCKED_KEY, 1);
@@ -36,18 +35,13 @@ public static class ProgressManager
         }
     }
 
-    // the maximum open-level index
     public static int GetUnlockedLevel()
     {
         return PlayerPrefs.GetInt(UNLOCKED_KEY, 1);
     }
 
-    public static void ResetProgress()
-    {
-        PlayerPrefs.DeleteAll();
-        PlayerPrefs.Save();
-    }
-
+    // ==================== АЛГОРИТМ / КОД ====================
+    // Новый метод (из ветки master)
     public static void SaveAlgorithm(int levelIndex, string algorithm)
     {
         PlayerPrefs.SetString(ALGO_PREFIX + levelIndex, algorithm);
@@ -59,6 +53,18 @@ public static class ProgressManager
         return PlayerPrefs.GetString(ALGO_PREFIX + levelIndex, "Нет данных");
     }
 
+    // Старый метод (из ветки feature/ui) – для совместимости вызывает SaveAlgorithm
+    public static void SaveCode(int levelIndex, string code)
+    {
+        SaveAlgorithm(levelIndex, code); // используем единое хранилище
+    }
+
+    public static string LoadCode(int levelIndex)
+    {
+        return LoadAlgorithm(levelIndex);
+    }
+
+    // ==================== КОММЕНТАРИИ ====================
     public static void SaveComment(int levelIndex, string comment)
     {
         PlayerPrefs.SetString(COMMENT_PREFIX + levelIndex, comment);
@@ -70,6 +76,7 @@ public static class ProgressManager
         return PlayerPrefs.GetString(COMMENT_PREFIX + levelIndex, "Нет комментария");
     }
 
+    // ==================== СТРУКТУРА ДАННЫХ УРОВНЯ ====================
     public struct LevelResult
     {
         public int stars;
@@ -89,8 +96,28 @@ public static class ProgressManager
         int stars = LoadStars(levelIndex);
         string algo = LoadAlgorithm(levelIndex);
         string comment = LoadComment(levelIndex);
-
         return new LevelResult(stars, algo, comment);
     }
 
+    // ==================== СБРОС ПРОГРЕССА ====================
+    // Полный сброс всех данных (включая настройки)
+    public static void ResetProgress()
+    {
+        PlayerPrefs.DeleteAll();
+        PlayerPrefs.Save();
+    }
+
+    // Сброс только игрового прогресса (звёзды, разблокировка, алгоритмы, комментарии, коды)
+    public static void ResetGameProgress()
+    {
+        for (int i = 1; i <= 5; i++) // если уровней больше, измените предел
+        {
+            PlayerPrefs.DeleteKey(STARS_PREFIX + i);
+            PlayerPrefs.DeleteKey(ALGO_PREFIX + i);
+            PlayerPrefs.DeleteKey(COMMENT_PREFIX + i);
+            PlayerPrefs.DeleteKey(CODE_PREFIX + i); // на случай старых сохранений
+        }
+        PlayerPrefs.DeleteKey(UNLOCKED_KEY);
+        PlayerPrefs.Save();
+    }
 }

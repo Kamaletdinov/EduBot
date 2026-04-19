@@ -15,6 +15,7 @@ public class LevelMenuManager : MonoBehaviour
     [SerializeField] private int totalLevels = 5;
     [SerializeField] private int firstLevelBuildIndex = 2;
 
+    [Header("Stars Sprites")]
     public Sprite starFull;
     public Sprite starEmpty;
 
@@ -29,21 +30,22 @@ public class LevelMenuManager : MonoBehaviour
         ClearRow(row1);
         ClearRow(row2);
 
-        // number of buttons in a row
+        int unlockedMax = ProgressManager.GetUnlockedLevel(); // макс доступный уровень
+
         int countRow1 = Mathf.Min(3, totalLevels);
         int countRow2 = totalLevels - countRow1; 
 
         for (int i = 1; i <= countRow1; i++)
         {
-            CreateButton(i, row1);
+            CreateButton(i, row1, unlockedMax);
         }
         for (int i = countRow1 + 1; i <= totalLevels; i++)
         {
-            CreateButton(i, row2);
+            CreateButton(i, row2, unlockedMax);
         }
     }
 
-    void CreateButton(int levelNumber, Transform parentRow)
+    void CreateButton(int levelNumber, Transform parentRow, int unlockedMax)
     {
         GameObject btnObj = Instantiate(levelButtonPrefab, parentRow);
 
@@ -58,7 +60,15 @@ public class LevelMenuManager : MonoBehaviour
         Button btn = btnObj.GetComponent<Button>();
         if (btn != null)
         {
-            // btn.interactable = (levelNumber <= ProgressManager.GetUnlockedLevel());
+            bool unlocked = levelNumber <= unlockedMax;
+            btn.interactable = unlocked;
+
+            // Если уровень заблокирован – меняем цвет кнопки (можно использовать отдельный спрайт)
+            if (!unlocked)
+            {
+                Image img = btnObj.GetComponent<Image>();
+                if (img != null) img.color = Color.gray; // или назначить другой спрайт
+            }
             btn.onClick.AddListener(() => LoadLevel(levelNumber));
         }
     }
