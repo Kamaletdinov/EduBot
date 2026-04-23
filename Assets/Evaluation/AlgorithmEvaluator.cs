@@ -1,12 +1,14 @@
 using UnityEngine;
 using System.Collections;
 using Plunt.Interpreter.Tests;
+using UnityEngine.UI;
+using TMPro;
 
 public class AlgorithmEvaluator : MonoBehaviour
 {
     [Header("References")]
     [SerializeField] private GigaChatAPI api;
-    [SerializeField] private BotkaInterpreterDebugger debugger;
+    [SerializeField] private TextMeshProUGUI codeText;
     [SerializeField] private AlgorithmGrader grader;
 
     private string lastCode;
@@ -15,7 +17,7 @@ public class AlgorithmEvaluator : MonoBehaviour
     [ContextMenu("Evaluate Algorithm")]
     public void Evaluate()
     {
-        if (api == null || debugger == null || grader == null)
+        if (api == null || codeText == null || grader == null)
         {
             Debug.LogError("References not set!");
             return;
@@ -26,7 +28,7 @@ public class AlgorithmEvaluator : MonoBehaviour
 
     private IEnumerator EvaluateRoutine()
     {
-        string code = debugger.GetSourceCode();
+        string code = codeText.text;
 
         lastCode = code;
         lastStars = grader.Evaluate(code);
