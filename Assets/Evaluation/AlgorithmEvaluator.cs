@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using System.Collections;
 using Plunt.Interpreter.Tests;
 using UnityEngine.UI;
@@ -66,7 +67,7 @@ public class AlgorithmEvaluator : MonoBehaviour
         ProgressManager.SaveAlgorithm(levelIndex, lastCode);
         ProgressManager.SaveComment(levelIndex, response);
 
-        Debug.Log("Result saved!");
+        SceneManager.LoadScene("VictoryScreen");
 
     }
 
