@@ -63,21 +63,36 @@ namespace Plunt.Interpreter.Core
 
         /// <summary>
         /// Loads and parses the source code.
+        /// Falls back to manual parser if Tree-sitter fails.
         /// </summary>
         public void LoadSourceCode(string sourceCode)
         {
             _sourceCode = sourceCode;
-            var tree = _binding.Parse(sourceCode);
+            _actionQueue.Clear();
+            _isProgramEnded = false;
 
-            if (tree.HasErrors)
+            // Try Tree-sitter first
+            try
             {
-                throw new InvalidOperationException($"Syntax errors in source code: {tree.GetError()}");
+                var tree = _binding.Parse(sourceCode);
+
+                if (!tree.HasErrors)
+                {
+                    ProcessProgramNode(tree.RootNode);
+                    _currentActionIndex = 0;
+                    return;
+                }
+            }
+            catch (Exception)
+            {
+                // Tree-sitter failed, fall back to manual parser
             }
 
-            _actionQueue.Clear();
-            ProcessProgramNode(tree.RootNode);
+            // Fallback to manual parser
+            var manualParser = new BotkaManualParser();
+            var actions = manualParser.Parse(sourceCode);
+            _actionQueue.AddRange(actions);
             _currentActionIndex = 0;
-            _isProgramEnded = false;
         }
 
         /// <summary>
