@@ -32,14 +32,18 @@ public class LevelInterpreter : MonoBehaviour
     private SensorProvider sensorProvider;
     private Coroutine executionCoroutine;
     private bool isRunning = false;
+    private bool programExecuted = false; // флаг, что программа уже была единажды запущена
 
     // Статистика
     private int totalCoins = 0;
     private int stepsTaken = 0; // шаги если захотим учитывать в дальнейшем
-        
+
     private bool levelCompleted = false;   // цель достигнута (условие для конца уровня)
     private bool isCompleting = false;     // индикатор того, что уже запущен процесс завершения
 
+    private MoveResult lastActionResult = MoveResult.Success; //для вывода подсказок при ошибках
+
+    // ==================== ЖИЗНЕННЫЙ ЦИКЛ =========================
     void Start()
     {
         sensorProvider = new SensorProvider(tileMap, robot);
@@ -54,7 +58,7 @@ public class LevelInterpreter : MonoBehaviour
         /// Для сохранения кода
         /// </summary>
         /// <returns></returns>
-        
+
         // Подписка на изменение текста
         codeInput.onValueChanged.AddListener(OnCodeChanged);
         // Загрузка сохранённого кода для текущего уровня
@@ -73,14 +77,15 @@ public class LevelInterpreter : MonoBehaviour
         resetButton.onClick.AddListener(ResetLevel);
         clearButton.onClick.AddListener(() => codeInput.text = "");
 
+        errorText.text = "Введите программу";
         UpdateStatsUI();
     }
 
     void OnDestroy()
     {
         if (interpreter != null)
-            //    !!!! потом включить
-            //interpreter.Dispose();
+            //    !!!! строка ниже включена только при оригинальном интерпретаторе
+            interpreter.Dispose();
         if (robot != null)
         {
             robot.OnCoinCollected -= OnCoinCollected;
@@ -88,11 +93,88 @@ public class LevelInterpreter : MonoBehaviour
             robot.OnStepDone -= OnRobotStepDone;
         }
 
-        if (codeInput != null) 
+        if (codeInput != null)
             codeInput.onValueChanged.RemoveListener(OnCodeChanged);
     }
 
-    //тест
+    // ==================== ПУБЛИЧНЫЕ МЕТОДЫ ДЛЯ КНОПОК ====================
+
+    //------------ Загрузка и выполнение программы ---------------------
+
+    public void RunProgram()
+    {
+        if (isRunning || programExecuted) return; //нельзя запускать повторно 
+        string source = codeInput.text;
+      
+        if (string.IsNullOrWhiteSpace(source))
+        {
+            errorText.text = "<color=yellow>Введите программу!</color>";
+            return;
+        }
+        errorText.text = "";
+        isRunning = true;
+        programExecuted = true;          // запоминаем, что программа уже была запущена 1 раз
+        runButton.interactable = false;  // делаем кнопку Run неактивной 
+        // ===== используем временный парсер (закомментирован после исправления оригинального) =====
+
+        ///executionCoroutine = StartCoroutine(ExecuteCustomProgram(source));
+
+        // ==================================================
+
+        // ===== ОРИГИНАЛЬНЫЙ ИНТЕРПРЕТАТОР =====
+        // Логи для баг-репорта
+        Debug.Log("-----Botka Interpreter Test-----");
+        Debug.Log($"Code length: {source.Length}");
+        Debug.Log($"Code preview: {source.Substring(0, Mathf.Min(200, source.Length))}");
+        Debug.Log($"First 5 chars as bytes: {string.Join(",", System.Text.Encoding.UTF8.GetBytes(source.Substring(0, Mathf.Min(5, source.Length))))}");
+        Debug.Log($"Total actions before Load: {interpreter.TotalActions}");
+        try
+        {
+            interpreter.LoadSourceCode(source);
+            Debug.Log($"Total actions after Load: {interpreter.TotalActions}");
+            executionCoroutine = StartCoroutine(ExecuteProgram());
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"Interpreter ERROR: {ex.Message}\n{ex.StackTrace}");
+            errorText.text = $"<color=red>Ошибка в коде: {ex.Message}</color>";
+            isRunning = false;
+            return;
+        }
+    }
+
+    public void StopProgram()
+    {
+        if (executionCoroutine != null)
+            StopCoroutine(executionCoroutine);
+        isRunning = false;
+        currentLineText.text = "Остановлено";
+    }
+
+    public void ResetLevel()
+    {
+        StopProgram();
+        //Сброс флагов при рестарте уровня
+        levelCompleted = false;
+        isCompleting = false;
+        programExecuted = false; 
+        runButton.interactable = true; // активируем кнопку Run
+        // Перезагружаем сцену (проще всего)
+        UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+    }
+
+    public void GoToMainMenu()
+    {
+        // Останавим выполнение программ, если те имеются
+        StopProgram();
+        // Сбрасываем флаги завершения уровня (чтобы при следующем запуске уровня всё было чисто)
+        levelCompleted = false;
+        isCompleting = false;
+        // Загружаем главное меню
+        SceneManager.LoadScene(0);
+    }
+
+    //тест кнопка 
     public void TestMove()
     {
         if (robot != null)
@@ -107,13 +189,7 @@ public class LevelInterpreter : MonoBehaviour
         }
     }
 
-    private int CountTotalCoins()
-    {
-        // Ищем все объекты с тегом coin_tile/через Map
-        GameObject[] coins = GameObject.FindGameObjectsWithTag("coin_tile");
-        return coins.Length;
-    }
-
+    // ==================== ОБРАБОТЧИКИ СОБЫТИЙ РОБОТА И UI ================
     private void OnCoinCollected(int collectedCount)
     {
         UpdateStatsUI();
@@ -121,7 +197,7 @@ public class LevelInterpreter : MonoBehaviour
         if (collectedCount >= totalCoins && totalCoins > 0)
         {
             levelCompleted = true; // цель достигнута
-            Debug.Log("Все монеты собраны. Ждём окончания команд"); 
+            Debug.Log("Все монеты собраны. Ждём окончания команд");
             //CompleteLevelSuccess();
         }
     }
@@ -129,12 +205,62 @@ public class LevelInterpreter : MonoBehaviour
     private void OnRobotCommandDone(MoveResult result)
     {
         // Если команда завершилась с Finished – уровень пройден
+        lastActionResult = result;
         Debug.Log($"[LevelInterpreter] OnRobotCommandDone: {result}");
         if (result == MoveResult.Finished)
         {
             levelCompleted = true;
             Debug.Log("Робот достиг финиша. Ждём окончания команд.");
         }
+    }
+
+    private void OnRobotStepDone(MoveResult result)
+    {
+        if (result == MoveResult.Finished)
+        {
+            CompleteLevelSuccess();
+        }
+    }
+
+    /// <summary>
+    /// Для сохранения кода
+    /// </summary>
+    /// <returns></returns>
+    private void OnCodeChanged(string newCode)
+    {
+        // Сохраняем код при каждом изменении
+        ProgressManager.SaveCode(GameData.currentLevelIndex, newCode);
+    }
+
+    private void UpdateStatsUI()
+    {
+        if (statsText != null)
+            statsText.text = $"Монет: {robot.CoinsCollected}/{totalCoins}";
+    }
+
+    // ==================== ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ (ОБЩИЕ) =================
+    private int CountTotalCoins()
+    {
+        // Ищем все объекты с тегом coin_tile/через Map
+        GameObject[] coins = GameObject.FindGameObjectsWithTag("coin_tile");
+        return coins.Length;
+    }
+
+    private bool CheckFinishTile()
+    {
+        Vector2Int pos = tileMap.RobotGridPosition;
+        TileData tile = tileMap.GetTile(pos);
+        return tile != null && tile.Type == TileType.End;
+    }
+
+    private int CalculateStars()
+    {
+        int stars = 0;
+        if (robot.CoinsCollected == totalCoins)
+            stars += 3; // 3 звезды за все монеты
+                        // ещё условия...
+                        // Можно вычислить на основе шагов, но пока 
+        return stars;
     }
 
     private void CompleteLevelSuccess()
@@ -145,55 +271,16 @@ public class LevelInterpreter : MonoBehaviour
             ProgressManager.SaveCode(GameData.currentLevelIndex, codeInput.text); // страховочное сохранение кода уровня
             int stars = CalculateStars();
             Debug.Log($"Вызов levelEnd.CompleteLevel со звёздами {stars}");
+            errorText.text = $"<color=green>Уровень пройден! Получено {stars} звезды.</color>";
             levelEnd.CompleteLevel(stars);
         }
         else
         {
             Debug.LogError("LevelEnd не назначен в инспекторе");
         }
-    } 
-
-    //------------ Загрузка и выполнение программы ---------------------
-
-    /* После отлодки   UI  можно переключиться на этот код, пока были вопросы к парсеру...
-     public void RunProgram()
-    {
-        if (isRunning) return;
-
-        string source = codeInput.text;
-        if (string.IsNullOrWhiteSpace(source))
-        {
-            errorText.text = "Введите программу!";
-            return;
-        }
-
-        Debug.Log($"Total actions before Load: {interpreter.TotalActions}");
-        try
-        {
-            interpreter.LoadSourceCode(source);
-            Debug.Log($"Total actions after Load: {interpreter.TotalActions}");
-        }
-        catch (Exception ex)
-        {
-            Debug.LogError($"Interpreter error: {ex.Message}\n{ex.StackTrace}");
-            errorText.text = $"Ошибка: {ex.Message}";
-            return;
-        }
-    } */
-    public void RunProgram()
-    {
-        if (isRunning) return;
-        string source = codeInput.text;
-        if (string.IsNullOrWhiteSpace(source))
-        {
-            errorText.text = "Введите программу!";
-            return;
-        }
-        errorText.text = "";
-        isRunning = true;
-        executionCoroutine = StartCoroutine(ExecuteCustomProgram(source));
     }
 
+    // ==================== ВРЕМЕННЫЙ ПАРСЕР (НЕАКТИВЕН СЕЙЧАС) ==============
     private IEnumerator ExecuteCustomProgram(string source)
     {
         string[] lines = source.Split('\n');
@@ -235,13 +322,6 @@ public class LevelInterpreter : MonoBehaviour
         isRunning = false;
     }
 
-    public class CustomCommand
-    {
-        public string Type; // "forward", "backward", "right", "left", "repeat", "endrepeat", "if", "endif"
-        public int Value;    // количество шагов/градусов или число повторений
-        public int LineNumber;
-        public string RawText;
-    }
     private List<CustomCommand> ParseCommands(string[] lines)
     {
         var commands = new List<CustomCommand>();
@@ -351,30 +431,57 @@ public class LevelInterpreter : MonoBehaviour
                 return false;
         }
     }
+
+    public class CustomCommand
+    {
+        public string Type; // "forward", "backward", "right", "left", "repeat", "endrepeat", "if", "endif"
+        public int Value;    // количество шагов/градусов или число повторений
+        public int LineNumber;
+        public string RawText;
+    }
+
     /// <summary>
     /// Все, что выше писалось исключительно для UI и того чтобы отладить его работу.
     /// после переключения на предусмотренный интерпретатором парсер стоит закомитить или удалить эти части кода.
     /// </summary>
     /// <returns></returns>
+
+    // ==================== ОРИГИНАЛЬНЫЙ ИНТЕРПРЕТАТОР (BotkaInterpreter) ====================
+
     private IEnumerator ExecuteProgram()
     {
+        Debug.Log("ExecuteProgram: начал выполнение");
         int step = 0;
         while (!interpreter.IsProgramEnded && isRunning)
         {
             BotAction action = interpreter.Next();
             step++;
+            Debug.Log($"Step {step}: {action.Type} (magnitude {action.Magnitude}) line {interpreter.CurrentLineNumber}");
             currentLineText.text = $"Строка: {interpreter.CurrentLineNumber}";
 
             bool success = ExecuteAction(action);
             if (!success)
             {
-                errorText.text = $"Ошибка на шаге {step}: невозможно выполнить {action.Type}";
+                errorText.text = $"<color=red>Ошибка: невозможно выполнить команду {action.Type} (шаг {step}). Нажмите 'Reset' чтобы пройти уровень заново.</color>";
                 StopProgram();
                 yield break;
             }
 
             // Ждём, пока робот завершит команду (анимацию)
             yield return new WaitUntil(() => !robot.IsMoving);
+            if (lastActionResult == MoveResult.BlockedByWall)
+            {
+                errorText.text = "<color=red>Ошибка: робот упёрся в стену. Нажмите 'Reset', чтобы попробовать пройти уровень снова.</color>";
+                StopProgram();
+                yield break;
+            }
+            else if (lastActionResult == MoveResult.BlockedByObject)
+            {
+                errorText.text = "<color=red>Ошибка: робот столкнулся с препятствием. Нажмите 'Reset', чтобы попробовать пройти уровень снова.</color>";
+                StopProgram();
+                yield break;
+            }
+            // Для Finished обработается позже
 
             // Небольшая задержка для читаемости
             yield return new WaitForSeconds(0.2f);
@@ -391,10 +498,11 @@ public class LevelInterpreter : MonoBehaviour
             }
             else
             {
-                errorText.text = "Программа завершена, но цель не достигнута!";
+                errorText.text = "<color=orange>Программа завершена, но цель не достигнута! Нажмите 'Reset', чтобы попробовать пройти уровень снова.";
             }
         }
         isRunning = false;
+        Debug.Log("ExecuteProgram: завершён");
     }
 
     private bool ExecuteAction(BotAction action)
@@ -419,7 +527,7 @@ public class LevelInterpreter : MonoBehaviour
 
             case ActionType.Right:
                 if (action.Magnitude > 0)
-                    robot.TurnRight(action.Magnitude / 90); // magnitude в градусах ?
+                    robot.TurnRight(action.Magnitude / 90); // magnitude в градусах
                 return true;
 
             case ActionType.Left:
@@ -435,73 +543,5 @@ public class LevelInterpreter : MonoBehaviour
                 return false;
         }
     }
-
-    private void OnRobotStepDone(MoveResult result)
-    {
-        if (result == MoveResult.Finished)
-        {
-            CompleteLevelSuccess();
-        }
-    }
-
-    private bool CheckFinishTile()
-    {
-        Vector2Int pos = tileMap.RobotGridPosition;
-        TileData tile = tileMap.GetTile(pos);
-        return tile != null && tile.Type == TileType.End;
-    }
-
-    private int CalculateStars()
-    {
-        int stars = 0;
-        if (robot.CoinsCollected == totalCoins) 
-            stars += 3; // 3 звезды за все монеты
-                                                         // ещё условия...
-        // Можно вычислить на основе шагов, но пока 
-        return stars;
-    }
-
-    private void UpdateStatsUI()
-    {
-        if (statsText != null)
-            statsText.text = $"Монет: {robot.CoinsCollected}/{totalCoins}\nШагов: ???"; // шаги можно добавить в RobotController
-    }
-
-    public void StopProgram()
-    {
-        if (executionCoroutine != null)
-            StopCoroutine(executionCoroutine);
-        isRunning = false;
-        currentLineText.text = "Остановлено";
-    }
-
-    public void ResetLevel()
-    {
-        StopProgram();
-        //Сброс флагов при рестарте уровня
-        levelCompleted = false;
-        isCompleting = false;
-        // Перезагружаем сцену (проще всего)
-        UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
-    }
-
-    public void GoToMainMenu()
-    {
-        // Останавим выполнение программ, если те имеются
-        StopProgram();
-        // Сбрасываем флаги завершения уровня (чтобы при следующем запуске уровня всё было чисто)
-        levelCompleted = false;
-        isCompleting = false;
-        // Загружаем главное меню
-        SceneManager.LoadScene(0);
-    }
-    /// <summary>
-    /// Для сохранения кода
-    /// </summary>
-    /// <returns></returns>
-    private void OnCodeChanged(string newCode)
-    {
-        // Сохраняем код при каждом изменении
-        ProgressManager.SaveCode(GameData.currentLevelIndex, newCode);
-    }
+    // Переменные interpreter, sensorProvider уже объявлены в полях
 }
