@@ -955,7 +955,7 @@ MonoBehaviour:
   row1: {fileID: 1606241356}
   row2: {fileID: 1096578049}
   totalLevels: 5
-  firstLevelBuildIndex: 3
+  firstLevelBuildIndex: 2
   starFull: {fileID: 21300000, guid: 41c215fe4bdbb714cb534a6b2c7b4bed, type: 3}
   starEmpty: {fileID: 21300000, guid: 8e9e0fb70f9d66a40b3cbbe88033d847, type: 3}
 --- !u!4 &2143111936
