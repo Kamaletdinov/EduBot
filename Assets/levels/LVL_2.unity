@@ -30750,7 +30750,7 @@ PrefabInstance:
       objectReference: {fileID: 531840188}
     - target: {fileID: 3437841173632260715, guid: 501b8d0b18ffdfd43bd7820222e61968, type: 3}
       propertyPath: m_text
-      value: Error?
+      value: "\u041E\u0448\u0438\u0431\u043A\u0438:"
       objectReference: {fileID: 0}
     - target: {fileID: 4915019367196445659, guid: 501b8d0b18ffdfd43bd7820222e61968, type: 3}
       propertyPath: m_AnchorMax.y

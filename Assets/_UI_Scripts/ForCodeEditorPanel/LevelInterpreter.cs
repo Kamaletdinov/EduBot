@@ -77,7 +77,7 @@ public class LevelInterpreter : MonoBehaviour
         resetButton.onClick.AddListener(ResetLevel);
         clearButton.onClick.AddListener(() => codeInput.text = "");
 
-        errorText.text = "¬ведите программу";
+        errorText.text = "<color=yellow>¬ведите программу</color>";
         UpdateStatsUI();
     }
 
