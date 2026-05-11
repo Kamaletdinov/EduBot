@@ -417,9 +417,7 @@ public class LevelInterpreter : MonoBehaviour
                 robot.MoveForward(cmd.Value);
                 return true;
             case "backward":
-                // Если нет метода Backward, разворачиваемся на 180 и идём вперёд
-                robot.TurnLeft(2);
-                robot.MoveForward(cmd.Value);
+                robot.MoveBackward(cmd.Value);
                 return true;
             case "right":
                 robot.TurnRight(cmd.Value);
@@ -518,11 +516,7 @@ public class LevelInterpreter : MonoBehaviour
 
             case ActionType.Backwards:
                 if (action.Magnitude > 0)
-                {
-                    robot.TurnLeft(2); // 180 градусов
-                    robot.MoveForward(action.Magnitude);
-                    robot.TurnLeft(2); // 180 градусов
-                }
+                    robot.MoveBackward(action.Magnitude);
                 return true;
 
             case ActionType.Right:

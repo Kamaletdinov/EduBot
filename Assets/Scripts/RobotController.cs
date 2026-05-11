@@ -58,6 +58,8 @@ public class RobotController : MonoBehaviour
 
         if (MapManager == null)
             Debug.LogError("[RobotController] TileMapManager не найден на сцене!");
+
+        SyncFacingWithRotation();
     }
 
     // =====================================================================
@@ -66,6 +68,9 @@ public class RobotController : MonoBehaviour
 
     /// <summary>Движение вперёд на n шагов.</summary>
     public void MoveForward(int n) => StartCoroutine(ExecuteForward(n));
+
+    /// <summary>Движение назад на n шагов с сохранением исходного направления.</summary>
+    public void MoveBackward(int n) => StartCoroutine(ExecuteBackward(n));
 
     /// <summary>Поворот налево на n раз (каждый раз на 90°).</summary>
     public void TurnLeft(int n)    => StartCoroutine(ExecuteTurn(n, -1));
@@ -87,6 +92,7 @@ public class RobotController : MonoBehaviour
         }
 
         while (IsMoving) yield return null;
+        IsMoving = true;
 
         MoveResult lastResult = MoveResult.Success;
 
@@ -99,6 +105,8 @@ public class RobotController : MonoBehaviour
 
             if (MoveSpeed > 0f)
                 yield return StartCoroutine(AnimateMove(destination));
+            else
+                transform.position = destination;
 
             if (lastResult != MoveResult.Success)
             {
@@ -108,6 +116,46 @@ public class RobotController : MonoBehaviour
         }
 
         OnCommandDone?.Invoke(lastResult);
+        IsMoving = false;
+    }
+
+    private IEnumerator ExecuteBackward(int steps)
+    {
+        if (steps <= 0)
+        {
+            Debug.LogWarning("[RobotController] n должно быть > 0");
+            OnCommandDone?.Invoke(MoveResult.Success);
+            yield break;
+        }
+
+        while (IsMoving) yield return null;
+        IsMoving = true;
+
+        MoveResult lastResult = MoveResult.Success;
+
+        yield return StartCoroutine(TurnWithoutCommandLock(2, -1));
+
+        for (int i = 0; i < steps; i++)
+        {
+            lastResult = TryStep(out Vector3 destination);
+            OnStepDone?.Invoke(lastResult);
+
+            if (MoveSpeed > 0f)
+                yield return StartCoroutine(AnimateMove(destination));
+            else
+                transform.position = destination;
+
+            if (lastResult != MoveResult.Success)
+            {
+                Debug.Log($"[RobotController] Команда назад прервана на шаге {i + 1}/{steps}: {lastResult}");
+                break;
+            }
+        }
+
+        yield return StartCoroutine(TurnWithoutCommandLock(2, -1));
+
+        OnCommandDone?.Invoke(lastResult);
+        IsMoving = false;
     }
 
     private IEnumerator ExecuteTurn(int steps, int delta)
@@ -120,7 +168,16 @@ public class RobotController : MonoBehaviour
         }
 
         while (IsMoving) yield return null;
+        IsMoving = true;
 
+        yield return StartCoroutine(TurnWithoutCommandLock(steps, delta));
+
+        OnCommandDone?.Invoke(MoveResult.Success);
+        IsMoving = false;
+    }
+
+    private IEnumerator TurnWithoutCommandLock(int steps, int delta)
+    {
         for (int i = 0; i < steps; i++)
         {
             ApplyTurn(delta);
@@ -128,8 +185,6 @@ public class RobotController : MonoBehaviour
             if (MoveSpeed > 0f && steps > 1)
                 yield return new WaitForSeconds(0.15f);
         }
-
-        OnCommandDone?.Invoke(MoveResult.Success);
     }
 
     /// 1. Вычисляет destination (центр тайла)
@@ -165,9 +220,6 @@ public class RobotController : MonoBehaviour
             transform.position.y,
             tileBounds.center.z
         ) + PositionOffset;
-
-        // Сразу ставим робота в конечную точку (анимация потом сама доедет)
-        transform.position = destination;
 
         // Собираем монету если заходим на coin_tile
         if (targetTile.Type == TileType.Coin)
@@ -219,18 +271,25 @@ public class RobotController : MonoBehaviour
         Debug.Log($"[RobotController] Направление: {FacingName()}");
     }
 
+    private void SyncFacingWithRotation()
+    {
+        Vector2Int[] dirs = { Vector2Int.up, Vector2Int.right, Vector2Int.down, Vector2Int.left };
+        int quarterTurns = Mathf.RoundToInt(transform.eulerAngles.y / 90f) % dirs.Length;
+        if (quarterTurns < 0)
+            quarterTurns += dirs.Length;
+
+        Facing = dirs[quarterTurns];
+        transform.rotation = Quaternion.Euler(0f, quarterTurns * 90f, 0f);
+        Debug.Log($"[RobotController] Стартовое направление: {FacingName()}");
+    }
+
     /// <summary>
     /// Плавно перемещает робота из текущей позиции в destination.
     /// destination передаётся явно — не читается из карты повторно.
     /// </summary>
     private IEnumerator AnimateMove(Vector3 destination)
     {
-        IsMoving = true;
-
         Vector3 start = transform.position;
-        // Робот уже стоит в destination после TryStep — анимируем из старой позиции
-        // Поэтому сначала возвращаем его на старт визуально
-        transform.position = start;
 
         float elapsed  = 0f;
         float duration = Vector3.Distance(start, destination) / Mathf.Max(MoveSpeed, 0.01f);
@@ -243,7 +302,6 @@ public class RobotController : MonoBehaviour
         }
 
         transform.position = destination;
-        IsMoving = false;
     }
 
     // =====================================================================
