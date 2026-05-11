@@ -65,20 +65,12 @@ public class HatController : MonoBehaviour
     }
     void Update()
     {
-        if (Keyboard.current[Key.Digit1].wasPressedThisFrame || 
-            Keyboard.current[Key.Numpad1].wasPressedThisFrame)
+        if (Keyboard.current == null)
+            return;
+
+        if (Keyboard.current[Key.F3].wasPressedThisFrame)
         {
-            SetHatState(0);
-        }
-        else if (Keyboard.current[Key.Digit2].wasPressedThisFrame || 
-                Keyboard.current[Key.Numpad2].wasPressedThisFrame)
-        {
-            SetHatState(1);
-        }
-        else if (Keyboard.current[Key.Digit3].wasPressedThisFrame || 
-                Keyboard.current[Key.Numpad3].wasPressedThisFrame)
-        {
-            SetHatState(2);
+            NextHat();
         }
     }
 

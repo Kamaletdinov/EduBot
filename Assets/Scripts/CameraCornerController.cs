@@ -32,9 +32,12 @@ public class CameraWaypointController : MonoBehaviour
         TeleportToWaypoint(0);
 
         // --- НАСТРОЙКА НОВОГО ВВОДА ---
-        // Создаем действия для стрелок
-        leftAction = new InputAction(binding: "<Keyboard>/leftArrow");
-        rightAction = new InputAction(binding: "<Keyboard>/rightArrow");
+        // Создаем действия для функциональных клавиш
+        leftAction = new InputAction();
+        leftAction.AddBinding("<Keyboard>/f1");
+
+        rightAction = new InputAction();
+        rightAction.AddBinding("<Keyboard>/f2");
 
         // Подписываемся на событие нажатия
         leftAction.performed += ctx => PreviousWaypoint();
