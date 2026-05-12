@@ -272,7 +272,7 @@ public class LevelInterpreter : MonoBehaviour
             int stars = CalculateStars();
             Debug.Log($"Вызов levelEnd.CompleteLevel со звёздами {stars}");
             errorText.text = $"<color=green>Уровень пройден! Получено {stars} звезды.</color>";
-            levelEnd.CompleteLevel(stars);
+            levelEnd.CompleteLevel(stars, codeInput.text);
         }
         else
         {

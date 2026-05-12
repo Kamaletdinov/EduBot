@@ -14,25 +14,41 @@ public class AlgorithmEvaluator : MonoBehaviour
 
     private string lastCode;
     private int lastStars;
+    private string fallbackCode;
+    private int fallbackStars = -1;
 
     [ContextMenu("Evaluate Algorithm")]
     public void Evaluate()
     {
-        if (api == null || codeText == null || grader == null)
+        Evaluate(-1, null);
+    }
+
+    public void Evaluate(int stars, string code = null)
+    {
+        if (codeText == null || grader == null)
         {
-            Debug.LogError("References not set!");
+            Debug.LogWarning("AlgorithmEvaluator references are not fully set. Using fallback level result.");
+            lastCode = code ?? "";
+            lastStars = Mathf.Max(stars, 0);
+            FinishEvaluation("AI suggestions are unavailable: evaluator is not configured.");
             return;
         }
 
+        fallbackStars = stars;
+        fallbackCode = code;
         StartCoroutine(EvaluateRoutine());
     }
 
     private IEnumerator EvaluateRoutine()
     {
-        string code = codeText.text;
+        string code = !string.IsNullOrEmpty(fallbackCode)
+            ? fallbackCode
+            : codeText.text;
 
         lastCode = code;
-        lastStars = grader.Evaluate(code);
+        lastStars = grader != null
+            ? grader.Evaluate(code)
+            : Mathf.Max(fallbackStars, 0);
 
         string payload =
         $@"Algorithm:
@@ -48,6 +64,13 @@ public class AlgorithmEvaluator : MonoBehaviour
 
         Debug.Log("Sending to AI:\n" + payload);
 
+        if (api == null)
+        {
+            Debug.LogWarning("GigaChatAPI not assigned. Opening VictoryScreen without AI suggestions.");
+            FinishEvaluation("AI suggestions are unavailable: service is not configured.");
+            yield break;
+        }
+
         yield return api.SendAlgorithm(
             payload,
             OnSuccess,
@@ -61,19 +84,26 @@ public class AlgorithmEvaluator : MonoBehaviour
         Debug.Log("=== AI SUGGESTIONS ===");
         Debug.Log(response);
 
-        int levelIndex = GameData.currentLevelIndex;
-
-        ProgressManager.SaveStars(levelIndex, lastStars);
-        ProgressManager.SaveAlgorithm(levelIndex, lastCode);
-        ProgressManager.SaveComment(levelIndex, response);
-
-        SceneManager.LoadScene("VictoryScreen");
+        FinishEvaluation(response);
 
     }
 
     private void OnError(string error)
     {
         Debug.LogError(error);
+        FinishEvaluation("AI suggestions are unavailable: " + error);
+    }
+
+    private void FinishEvaluation(string comment)
+    {
+        int levelIndex = GameData.currentLevelIndex;
+
+        ProgressManager.SaveStars(levelIndex, lastStars);
+        ProgressManager.SaveAlgorithm(levelIndex, lastCode);
+        ProgressManager.SaveComment(levelIndex, comment);
+        ProgressManager.UnlockNextLevel(levelIndex);
+
+        SceneManager.LoadScene("VictoryScreen");
     }
 
 }
