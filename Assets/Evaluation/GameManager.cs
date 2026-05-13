@@ -12,6 +12,7 @@ public class GameManager : MonoBehaviour
     public int totalCoinsOnLevel = 0;
     private int collectedCoins = 0;
 
+
     private bool levelFinished = false;
 
     void Awake()

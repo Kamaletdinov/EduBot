@@ -3602,6 +3602,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: b15a65c5abd6dcf4585c3dd480338fdb, type: 3}
       insertIndex: -1
       addedObject: {fileID: 957977856}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: b15a65c5abd6dcf4585c3dd480338fdb, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 957977857}
   m_SourcePrefab: {fileID: 100100000, guid: b15a65c5abd6dcf4585c3dd480338fdb, type: 3}
 --- !u!1001 &643326725
 PrefabInstance:
@@ -5643,6 +5646,19 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &957977857
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 957977851}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 24429fdc861913640bf7d1646a961417, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DoorOpen
+  coinsRequired: 3
 --- !u!1 &987745950
 GameObject:
   m_ObjectHideFlags: 0
