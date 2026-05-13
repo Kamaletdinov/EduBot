@@ -126,6 +126,21 @@ namespace Plunt.Interpreter.Core
                     _currentActionIndex++;
                     return Next();
 
+                case ActionType.IfElse:
+                    // Else блок начинается - просто продолжаем
+                    _currentActionIndex++;
+                    return Next();
+
+                case ActionType.IfElseIf:
+                    // Else-if блок начинается - просто продолжаем
+                    _currentActionIndex++;
+                    return Next();
+
+                case ActionType.IfElseEnd:
+                    // Конец if-else-if-else конструкции
+                    _currentActionIndex++;
+                    return Next();
+
                 case ActionType.LoopStart:
                     // Если это начало нового цикла (не возврат), добавляем в стек
                     // Проверяем: если верхний элемент стека уже указывает на этот же LoopStart, значит это возврат - пропускаем
@@ -276,12 +291,39 @@ namespace Plunt.Interpreter.Core
                 {
                     depth++;
                 }
-                else if (action.Type == ActionType.IfEnd)
+                else if (action.Type == ActionType.IfEnd || action.Type == ActionType.IfElseEnd)
                 {
                     depth--;
                     if (depth == 0)
                     {
                         return i;
+                    }
+                }
+                else if (action.Type == ActionType.IfElse || action.Type == ActionType.IfElseIf)
+                {
+                    // Else и else-if сбрасывают глубину на 0, так как это альтернативные ветки
+                    // Но мы должны продолжить поиск IfEnd после else/else-if блока
+                    if (depth == 1)
+                    {
+                        // Мы в верхнем уровне if, else/else-if означает переход к альтернативной ветке
+                        // Пропускаем этот блок и ищем его конец
+                        int elseDepth = 1;
+                        for (int j = i + 1; j < _actionQueue.Count; j++)
+                        {
+                            var elseAction = _actionQueue[j];
+                            if (elseAction.Type == ActionType.IfCondition)
+                            {
+                                elseDepth++;
+                            }
+                            else if (elseAction.Type == ActionType.IfEnd || elseAction.Type == ActionType.IfElseEnd)
+                            {
+                                elseDepth--;
+                                if (elseDepth == 0)
+                                {
+                                    return j;
+                                }
+                            }
+                        }
                     }
                 }
             }

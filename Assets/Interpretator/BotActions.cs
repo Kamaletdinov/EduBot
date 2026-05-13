@@ -14,6 +14,9 @@ namespace Plunt.Interpreter.Actions
         // Управление потоком
         IfCondition,
         IfEnd,
+        IfElse,
+        IfElseIf,
+        IfElseEnd,
         LoopStart,
         LoopEnd,
         LoopEndWhile
@@ -79,6 +82,15 @@ namespace Plunt.Interpreter.Actions
 
         public static BotAction IfEnd(int targetIndex, int lineNumber = -1, int column = -1) =>
             new BotAction(ActionType.IfEnd, 0, "End of if block", lineNumber, column, targetIndex);
+
+        public static BotAction IfElse(int targetIndex, int lineNumber = -1, int column = -1) =>
+            new BotAction(ActionType.IfElse, 0, "Else block start", lineNumber, column, targetIndex);
+
+        public static BotAction IfElseIf(int targetIndex, int lineNumber = -1, int column = -1) =>
+            new BotAction(ActionType.IfElseIf, 0, "Else-if block start", lineNumber, column, targetIndex);
+
+        public static BotAction IfElseEnd(int targetIndex, int lineNumber = -1, int column = -1) =>
+            new BotAction(ActionType.IfElseEnd, 0, "End of if-else block", lineNumber, column, targetIndex);
 
         // Циклы for
         public static BotAction LoopStart(int repeatCount, int lineNumber = -1, int column = -1) =>

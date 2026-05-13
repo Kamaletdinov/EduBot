@@ -7,7 +7,7 @@ namespace Plunt.Interpreter.Actions
     public enum ActionType
     {
         None, Forward, Backwards, Right, Left, EndProgram,
-        IfCondition, IfEnd, LoopStart, LoopEnd, LoopEndWhile
+        IfCondition, IfEnd, IfElse, IfElseIf, IfElseEnd, LoopStart, LoopEnd, LoopEndWhile
     }
 
     public class BotAction
@@ -35,20 +35,23 @@ namespace Plunt.Interpreter.Actions
             RepeatCount = repeatCount;
         }
 
-        public static BotAction Forward(int steps, int line = -1) => new BotAction(ActionType.Forward, steps, $"Forward {steps}", line);
-        public static BotAction Backwards(int steps, int line = -1) => new BotAction(ActionType.Backwards, steps, $"Back {steps}", line);
-        public static BotAction Right(int deg, int line = -1) => new BotAction(ActionType.Right, deg, $"Right {deg}", line);
-        public static BotAction Left(int deg, int line = -1) => new BotAction(ActionType.Left, deg, $"Left {deg}", line);
+        public static BotAction Forward(int steps, int line = -1) => new BotAction(ActionType.Forward, steps, "Forward " + steps, line);
+        public static BotAction Backwards(int steps, int line = -1) => new BotAction(ActionType.Backwards, steps, "Back " + steps, line);
+        public static BotAction Right(int deg, int line = -1) => new BotAction(ActionType.Right, deg, "Right " + deg, line);
+        public static BotAction Left(int deg, int line = -1) => new BotAction(ActionType.Left, deg, "Left " + deg, line);
         public static BotAction EndProgram(int line = -1) => new BotAction(ActionType.EndProgram, 0, "End", line);
         public static BotAction IfCondition(string inst, bool neg, int idx, int line = -1) =>
-            new BotAction(ActionType.IfCondition, 0, $"If {(neg ? "not " : "")}{inst}", line, idx, inst, neg);
+            new BotAction(ActionType.IfCondition, 0, "If " + (neg ? "not " : "") + inst, line, idx, inst, neg);
         public static BotAction IfEnd(int idx, int line = -1) => new BotAction(ActionType.IfEnd, 0, "IfEnd", line, idx);
+        public static BotAction IfElse(int idx, int line = -1) => new BotAction(ActionType.IfElse, 0, "Else", line, idx);
+        public static BotAction IfElseIf(int idx, int line = -1) => new BotAction(ActionType.IfElseIf, 0, "ElseIf", line, idx);
+        public static BotAction IfElseEnd(int idx, int line = -1) => new BotAction(ActionType.IfElseEnd, 0, "IfElseEnd", line, idx);
         public static BotAction LoopStart(int count, int line = -1) =>
-            new BotAction(ActionType.LoopStart, count, $"LoopStart {count}", line, repeatCount: count);
+            new BotAction(ActionType.LoopStart, count, "LoopStart " + count, line, repeatCount: count);
         public static BotAction LoopEnd(int idx, int count, int line = -1) =>
-            new BotAction(ActionType.LoopEnd, count, $"LoopEnd {count}", line, idx, repeatCount: count);
+            new BotAction(ActionType.LoopEnd, count, "LoopEnd " + count, line, idx, repeatCount: count);
         public static BotAction LoopEndWhile(int idx, string inst, bool neg, int line = -1) =>
-            new BotAction(ActionType.LoopEndWhile, 0, $"WhileEnd {inst}", line, idx, inst, neg);
+            new BotAction(ActionType.LoopEndWhile, 0, "WhileEnd " + inst, line, idx, inst, neg);
     }
 }
 
@@ -123,15 +126,40 @@ namespace Plunt.Interpreter.Core
             if (d == "@end" || d == "@конец") _programEnded = true;
         }
 
-        private bool IsIfStatement(string line) => line.ToLower().Trim().StartsWith("если (") || line.ToLower().Trim().StartsWith("if (");
-        private bool IsForStatementStart(string line) => Regex.Match(line.Trim(), @"^(\d+)\s*\{").Success;
-        private bool IsWhileStatementStart(string line) => line.ToLower().Trim().StartsWith("пока (") || line.ToLower().Trim().StartsWith("while (");
+        private bool IsIfStatement(string line)
+        {
+            string lower = line.ToLower().Trim();
+            return lower.StartsWith("если (") || lower.StartsWith("if (") ||
+                   lower.StartsWith("если({") || lower.StartsWith("if({") ||
+                   lower.StartsWith("else if (") || lower.StartsWith("иначе если (") ||
+                   lower.StartsWith("else if({") || lower.StartsWith("иначе если({");
+        }
+
+        private bool IsForStatementStart(string line)
+        {
+            string trimmed = line.Trim();
+            if (Regex.IsMatch(trimmed, @"^(\d+)\s*\{")) return true;
+            if (Regex.IsMatch(trimmed.ToLower(), @"^(for|для)\s*\(\s*\d+\s*(times|раз)\s*\)\s*\{")) return true;
+            return false;
+        }
+
+        private bool IsWhileStatementStart(string line)
+        {
+            string trimmed = line.ToLower().Trim();
+            return trimmed.StartsWith("пока (") || trimmed.StartsWith("while (");
+        }
+
         private bool IsBlockEnd(string line) => line.Trim() == "}";
 
         private void ProcessIfStatement(string line, int lineNumber)
         {
-            Match m = Regex.Match(line.ToLower(), @"(если|if)\s*\(\s*(не\s+|not\s+)?(монета|coin|объект|obj|пусто|space)\s*\)");
+            Match m = Regex.Match(line.ToLower(), @"(если|if)\s*\(\s*\{\s*(not|не)?\s*\}\s*(монета|coin|объект|obj|пусто|space)\s*\)");
+            if (!m.Success)
+            {
+                m = Regex.Match(line.ToLower(), @"(если|if)\s*\(\s*(не\s+|not\s+)?(монета|coin|объект|obj|пусто|space)\s*\)");
+            }
             if (!m.Success) return;
+            
             bool neg = m.Groups[2].Success;
             string inst = m.Groups[3].Value;
             int idx = _actions.Count;
@@ -141,11 +169,22 @@ namespace Plunt.Interpreter.Core
 
         private void ProcessForStatement(string line, int lineNumber)
         {
+            int count = 0;
             Match m = Regex.Match(line.Trim(), @"^(\d+)\s*\{");
-            if (!m.Success || !int.TryParse(m.Groups[1].Value, out int c) || c <= 0) return;
+            if (m.Success)
+            {
+                if (!int.TryParse(m.Groups[1].Value, out count) || count <= 0) return;
+            }
+            else
+            {
+                m = Regex.Match(line.Trim().ToLower(), @"^(for|для)\s*\(\s*(\d+)\s*(times|раз)\s*\)\s*\{");
+                if (!m.Success) return;
+                if (!int.TryParse(m.Groups[2].Value, out count) || count <= 0) return;
+            }
+            
             int idx = _actions.Count;
-            _actions.Add(Plunt.Interpreter.Actions.BotAction.LoopStart(c, lineNumber - 1));
-            _loopStack.Push(new LoopCondition { StartIndex = idx, RepeatCount = c, CurrentIteration = 0, ConditionType = "for" });
+            _actions.Add(Plunt.Interpreter.Actions.BotAction.LoopStart(count, lineNumber - 1));
+            _loopStack.Push(new LoopCondition { StartIndex = idx, RepeatCount = count, CurrentIteration = 0, ConditionType = "for" });
         }
 
         private void ProcessWhileStatement(string line, int lineNumber)
@@ -176,14 +215,28 @@ namespace Plunt.Interpreter.Core
             string[] p = line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
             if (p.Length == 0) return;
             string cmd = p[0].ToLower();
-            int mag = p.Length > 1 && int.TryParse(p[1], out int m) ? m : 0;
+            int mag = 0;
+            if (p.Length > 1) int.TryParse(p[1], out mag);
 
-            switch (cmd)
+            if (cmd == "вперед" || cmd == "forward")
             {
-                case "вперед" or "forward": if (p.Length > 1 ? mag > 0 : true) _actions.Add(Plunt.Interpreter.Actions.BotAction.Forward(p.Length > 1 ? mag : 1, lineNumber - 1)); break;
-                case "назад" or "backward" or "backwards": if (p.Length > 1 ? mag > 0 : true) _actions.Add(Plunt.Interpreter.Actions.BotAction.Backwards(p.Length > 1 ? mag : 1, lineNumber - 1)); break;
-                case "вправо" or "right": _actions.Add(Plunt.Interpreter.Actions.BotAction.Right(p.Length > 1 ? mag : 90, lineNumber - 1)); break;
-                case "влево" or "left": _actions.Add(Plunt.Interpreter.Actions.BotAction.Left(p.Length > 1 ? mag : 90, lineNumber - 1)); break;
+                int steps = p.Length > 1 ? mag : 1;
+                if (steps > 0) _actions.Add(Plunt.Interpreter.Actions.BotAction.Forward(steps, lineNumber - 1));
+            }
+            else if (cmd == "назад" || cmd == "backward" || cmd == "backwards")
+            {
+                int steps = p.Length > 1 ? mag : 1;
+                if (steps > 0) _actions.Add(Plunt.Interpreter.Actions.BotAction.Backwards(steps, lineNumber - 1));
+            }
+            else if (cmd == "вправо" || cmd == "right")
+            {
+                int deg = p.Length > 1 ? mag : 90;
+                _actions.Add(Plunt.Interpreter.Actions.BotAction.Right(deg, lineNumber - 1));
+            }
+            else if (cmd == "влево" || cmd == "left")
+            {
+                int deg = p.Length > 1 ? mag : 90;
+                _actions.Add(Plunt.Interpreter.Actions.BotAction.Left(deg, lineNumber - 1));
             }
         }
     }
@@ -221,12 +274,16 @@ namespace Plunt.Interpreter.Core
                             while (_idx < _actions.Count && d > 0)
                             {
                                 if (_actions[_idx].Type == Plunt.Interpreter.Actions.ActionType.IfCondition) d++;
-                                else if (_actions[_idx].Type == Plunt.Interpreter.Actions.ActionType.IfEnd) d--;
+                                else if (_actions[_idx].Type == Plunt.Interpreter.Actions.ActionType.IfEnd || 
+                                         _actions[_idx].Type == Plunt.Interpreter.Actions.ActionType.IfElseEnd) d--;
                                 _idx++;
                             }
                         }
                         break;
                     case Plunt.Interpreter.Actions.ActionType.IfEnd:
+                    case Plunt.Interpreter.Actions.ActionType.IfElse:
+                    case Plunt.Interpreter.Actions.ActionType.IfElseIf:
+                    case Plunt.Interpreter.Actions.ActionType.IfElseEnd:
                         break;
                     case Plunt.Interpreter.Actions.ActionType.LoopStart:
                         _stack.Push(new LoopCtx { Start = _idx, Count = a.RepeatCount, Iter = 0, Inst = a.ConditionInstance, Neg = a.IsNegated, While = a.RepeatCount == 0 });
@@ -258,13 +315,11 @@ namespace Plunt.Interpreter.Core
 
         private bool Eval(Plunt.Interpreter.Actions.BotAction a)
         {
-            bool r = a.ConditionInstance.ToLower() switch
-            {
-                "coin" or "монета" => _sensor.IsCoinInFront(),
-                "obj" or "объект" => _sensor.IsObjectInFront(),
-                "space" or "пусто" => _sensor.IsSpaceInFront(),
-                _ => false
-            };
+            bool r = false;
+            string inst = a.ConditionInstance.ToLower();
+            if (inst == "coin" || inst == "монета") r = _sensor.IsCoinInFront();
+            else if (inst == "obj" || inst == "объект") r = _sensor.IsObjectInFront();
+            else if (inst == "space" || inst == "пусто") r = _sensor.IsSpaceInFront();
             return a.IsNegated ? !r : r;
         }
 
@@ -284,7 +339,7 @@ class Program
         var i1 = new Plunt.Interpreter.Core.SimpleInterpreter(s1);
         i1.Load("@start\r\n3 {\r\nвперед 1\r\n}\r\n@end");
         var r1 = i1.Run();
-        Console.WriteLine($"  Result: {r1.Count} actions - {(r1.Count == 3 ? "PASS" : "FAIL")}");
+        Console.WriteLine("  Result: " + r1.Count + " actions - " + (r1.Count == 3 ? "PASS" : "FAIL"));
 
         // Test 2: If coin
         Console.WriteLine("Test 2: If coin (present)");
@@ -293,7 +348,7 @@ class Program
         i2.Load("@start\r\nесли (монета) {\r\nвперед 5\r\n}\r\n@end");
         var r2 = i2.Run();
         int mag2 = r2.Count > 0 ? r2[0].Magnitude : -1;
-        Console.WriteLine($"  Result: {r2.Count} actions, mag={mag2} - {(r2.Count == 1 && r2[0].Magnitude == 5 ? "PASS" : "FAIL")}");
+        Console.WriteLine("  Result: " + r2.Count + " actions, mag=" + mag2 + " - " + (r2.Count == 1 && r2[0].Magnitude == 5 ? "PASS" : "FAIL"));
 
         // Test 3: If not coin
         Console.WriteLine("Test 3: If not coin (absent)");
@@ -302,7 +357,7 @@ class Program
         i3.Load("@start\r\nесли (не монета) {\r\nвперед 3\r\n}\r\n@end");
         var r3 = i3.Run();
         int mag3 = r3.Count > 0 ? r3[0].Magnitude : -1;
-        Console.WriteLine($"  Result: {r3.Count} actions, mag={mag3} - {(r3.Count == 1 && r3[0].Magnitude == 3 ? "PASS" : "FAIL")}");
+        Console.WriteLine("  Result: " + r3.Count + " actions, mag=" + mag3 + " - " + (r3.Count == 1 && r3[0].Magnitude == 3 ? "PASS" : "FAIL"));
 
         // Test 4: Nested loops
         Console.WriteLine("Test 4: Nested loops (2 * 3 = 6)");
@@ -310,7 +365,7 @@ class Program
         var i4 = new Plunt.Interpreter.Core.SimpleInterpreter(s4);
         i4.Load("@start\r\n2 {\r\n3 {\r\nвперед 1\r\n}\r\n}\r\n@end");
         var r4 = i4.Run();
-        Console.WriteLine($"  Result: {r4.Count} actions - {(r4.Count == 6 ? "PASS" : "FAIL")}");
+        Console.WriteLine("  Result: " + r4.Count + " actions - " + (r4.Count == 6 ? "PASS" : "FAIL"));
 
         // Test 5: English keywords
         Console.WriteLine("Test 5: English keywords (if not coin)");
@@ -319,7 +374,15 @@ class Program
         i5.Load("@start\r\nif (not coin) {\r\nforward 7\r\n}\r\n@end");
         var r5 = i5.Run();
         int mag5 = r5.Count > 0 ? r5[0].Magnitude : -1;
-        Console.WriteLine($"  Result: {r5.Count} actions, mag={mag5} - {(r5.Count == 1 && r5[0].Magnitude == 7 ? "PASS" : "FAIL")}");
+        Console.WriteLine("  Result: " + r5.Count + " actions, mag=" + mag5 + " - " + (r5.Count == 1 && r5[0].Magnitude == 7 ? "PASS" : "FAIL"));
+
+        // Test 6: For with times keyword
+        Console.WriteLine("Test 6: For with times keyword");
+        var s6 = new Plunt.Interpreter.Core.MockSensorProvider();
+        var i6 = new Plunt.Interpreter.Core.SimpleInterpreter(s6);
+        i6.Load("@start\r\nfor(4 times) {\r\nвперед 1\r\n}\r\n@end");
+        var r6 = i6.Run();
+        Console.WriteLine("  Result: " + r6.Count + " actions - " + (r6.Count == 4 ? "PASS" : "FAIL"));
 
         Console.WriteLine("\n=== All tests completed ===");
     }

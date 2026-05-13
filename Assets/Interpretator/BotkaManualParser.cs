@@ -56,6 +56,20 @@ namespace Plunt.Interpreter.Core
                 }
 
                 // Обработка if-условий
+                if (IsElseIfStatement(line))
+                {
+                    ProcessElseIfStatement(line, lineNum);
+                    continue;
+                }
+
+                // Обработка else
+                if (IsElseStatement(line))
+                {
+                    ProcessElseStatement(lineNum);
+                    continue;
+                }
+
+                // Обработка if-условий
                 if (IsIfStatement(line))
                 {
                     ProcessIfStatement(line, lineNum);
@@ -113,15 +127,44 @@ namespace Plunt.Interpreter.Core
         private bool IsIfStatement(string line)
         {
             string trimmed = line.ToLower().Trim();
-            return trimmed.StartsWith("если (") || trimmed.StartsWith("if (");
+            return trimmed.StartsWith("если (") || 
+                   trimmed.StartsWith("if (") ||
+                   trimmed.StartsWith("если({") ||
+                   trimmed.StartsWith("if({") ||
+                   trimmed.StartsWith("else if (") ||
+                   trimmed.StartsWith("иначе если (") ||
+                   trimmed.StartsWith("else if({") ||
+                   trimmed.StartsWith("иначе если({");
+        }
+
+        private bool IsElseIfStatement(string line)
+        {
+            string trimmed = line.ToLower().Trim();
+            return trimmed.StartsWith("else if (") || 
+                   trimmed.StartsWith("иначе если (") ||
+                   trimmed.StartsWith("else if({") ||
+                   trimmed.StartsWith("иначе если({");
+        }
+
+        private bool IsElseStatement(string line)
+        {
+            string trimmed = line.ToLower().Trim();
+            return trimmed == "else" || trimmed == "иначе" || trimmed == "else {" || trimmed == "иначе {";
         }
 
         private bool IsForStatementStart(string line)
         {
-            // Проверяем формат: число {
             string trimmed = line.Trim();
-            Match match = Regex.Match(trimmed, @"^(\d+)\s*\{");
-            return match.Success;
+            
+            // Проверяем формат: число { (старый синтаксис)
+            if (Regex.IsMatch(trimmed, @"^(\d+)\s*\{"))
+                return true;
+            
+            // Проверяем формат: for(N times) { или для(N раз) {
+            if (Regex.IsMatch(trimmed.ToLower(), @"^(for|для)\s*\(\s*\d+\s*(times|раз)\s*\)\s*\{"))
+                return true;
+            
+            return false;
         }
 
         private bool IsWhileStatementStart(string line)
@@ -137,14 +180,28 @@ namespace Plunt.Interpreter.Core
 
         private void ProcessIfStatement(string line, int lineNumber)
         {
-            // Парсим условие: если (не монета) или if (not coin)
-            Match match = Regex.Match(line.ToLower(), @"(если|if)\s*\(\s*(не\s+|not\s+)?(монета|coin|объект|obj|пусто|space)\s*\)");
-            
-            if (!match.Success)
-                return;
+            string lowerLine = line.ToLower();
+            bool isNegated = false;
+            string instanceType = "";
 
-            bool isNegated = match.Groups[2].Success;
-            string instanceType = match.Groups[3].Value;
+            // Парсим условие с модификаторами: если({} монета), если({not} coin), если (монета)
+            Match match = Regex.Match(lowerLine, @"(если|if)\s*\(\s*\{\s*(not|не)?\s*\}\s*(монета|coin|объект|obj|пусто|space)\s*\)");
+            
+            if (match.Success)
+            {
+                isNegated = match.Groups[2].Success;
+                instanceType = match.Groups[3].Value;
+            }
+            else
+            {
+                // Парсим старое условие: если (монета) или if (coin)
+                match = Regex.Match(lowerLine, @"(если|if)\s*\(\s*(не\s+|not\s+)?(монета|coin|объект|obj|пусто|space)\s*\)");
+                if (!match.Success)
+                    return;
+
+                isNegated = match.Groups[2].Success;
+                instanceType = match.Groups[3].Value;
+            }
 
             // Сохраняем текущий индекс действий
             int startIndex = _actions.Count;
@@ -169,16 +226,115 @@ namespace Plunt.Interpreter.Core
             });
         }
 
+        private void ProcessElseIfStatement(string line, int lineNumber)
+        {
+            string lowerLine = line.ToLower();
+            bool isNegated = false;
+            string instanceType = "";
+
+            // Парсим условие: else if({} монета), else if({not} coin) и т.д.
+            Match match = Regex.Match(lowerLine, @"(else if|иначе если)\s*\(\s*\{\s*(not|не)?\s*\}\s*(монета|coin|объект|obj|пусто|space)\s*\)");
+            
+            if (match.Success)
+            {
+                isNegated = match.Groups[2].Success;
+                instanceType = match.Groups[3].Value;
+            }
+            else
+            {
+                // Парсим старое условие: else if (монета)
+                match = Regex.Match(lowerLine, @"(else if|иначе если)\s*\(\s*(не\s+|not\s+)?(монета|coin|объект|obj|пусто|space)\s*\)");
+                if (!match.Success)
+                    return;
+
+                isNegated = match.Groups[2].Success;
+                instanceType = match.Groups[3].Value;
+            }
+
+            // Сначала закрываем предыдущий if блок
+            if (_loopStack.Count > 0 && _loopStack.Peek().ConditionType == "if")
+            {
+                var prevIf = _loopStack.Pop();
+                // Добавляем метку конца предыдущего if
+                _actions.Add(BotAction.IfEnd(prevIf.StartIndex, lineNumber - 1, 0));
+            }
+
+            // Сохраняем текущий индекс действий для нового условия
+            int startIndex = _actions.Count;
+
+            // Добавляем метку else_if
+            _actions.Add(BotAction.IfElseIf(startIndex, lineNumber - 1, 0));
+
+            // Добавляем новое условие
+            var conditionAction = BotAction.IfCondition(
+                instanceType,
+                isNegated,
+                startIndex,
+                lineNumber - 1,
+                0
+            );
+            _actions.Add(conditionAction);
+
+            _loopStack.Push(new LoopCondition
+            {
+                StartIndex = startIndex,
+                ConditionType = "if",
+                ConditionInstance = instanceType,
+                IsNegated = isNegated
+            });
+        }
+
+        private void ProcessElseStatement(int lineNumber)
+        {
+            // Закрываем предыдущий if или else-if блок
+            if (_loopStack.Count > 0 && _loopStack.Peek().ConditionType == "if")
+            {
+                var prevIf = _loopStack.Pop();
+                _actions.Add(BotAction.IfEnd(prevIf.StartIndex, lineNumber - 1, 0));
+            }
+
+            // Добавляем метку else
+            int startIndex = _actions.Count;
+            _actions.Add(BotAction.IfElse(startIndex, lineNumber - 1, 0));
+
+            // Пушим псевдо-контекст для else (чтобы корректно закрыть блок при })
+            _loopStack.Push(new LoopCondition
+            {
+                StartIndex = startIndex,
+                ConditionType = "else",
+                ConditionInstance = "",
+                IsNegated = false
+            });
+        }
+
         private void ProcessForStatement(string line, int lineNumber)
         {
-            // Парсим: число {
-            Match match = Regex.Match(line.Trim(), @"^(\d+)\s*\{");
+            string trimmed = line.Trim();
+            int count = 0;
             
-            if (!match.Success)
-                return;
-
-            if (!int.TryParse(match.Groups[1].Value, out int count) || count <= 0)
-                return;
+            // Пробуем старый синтаксис: число {
+            Match match = Regex.Match(trimmed, @"^(\d+)\s*\{");
+            if (match.Success)
+            {
+                if (int.TryParse(match.Groups[1].Value, out count) && count > 0)
+                {
+                    // Старый синтаксис успешен
+                }
+                else
+                {
+                    return;
+                }
+            }
+            else
+            {
+                // Пробуем новый синтаксис: for(N times) { или для(N раз) {
+                match = Regex.Match(trimmed.ToLower(), @"^(for|для)\s*\(\s*(\d+)\s*(times|раз)\s*\)\s*\{");
+                if (!match.Success)
+                    return;
+                
+                if (!int.TryParse(match.Groups[2].Value, out count) || count <= 0)
+                    return;
+            }
 
             int startIndex = _actions.Count;
 
@@ -233,6 +389,12 @@ namespace Plunt.Interpreter.Core
                 case "if":
                     // Добавляем метку конца if
                     _actions.Add(BotAction.IfEnd(loopContext.StartIndex, lineNumber - 1, 0));
+                    break;
+
+                case "else":
+                    // Закрываем else блок, добавляем финальный IfEnd для всей конструкции if-else-if-else
+                    // Находим соответствующий if в стеке и обновляем его
+                    _actions.Add(BotAction.IfElseEnd(loopContext.StartIndex, lineNumber - 1, 0));
                     break;
 
                 case "for":

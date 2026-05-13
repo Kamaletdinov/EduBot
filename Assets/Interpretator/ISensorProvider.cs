@@ -46,6 +46,25 @@ namespace Plunt.Interpreter.Sensors
         private InstanceType _currentInstance = InstanceType.None;
 
         /// <summary>
+        /// Gets or sets the current instance type in front of the robot.
+        /// </summary>
+        public InstanceType CurrentInstance
+        {
+            get => _currentInstance;
+            set => _currentInstance = value;
+        }
+
+        /// <summary>
+        /// Gets or sets whether there is a coin in front of the robot.
+        /// When set, updates CurrentInstance to Coin or None accordingly.
+        /// </summary>
+        public bool HasCoin
+        {
+            get => _currentInstance == InstanceType.Coin;
+            set => _currentInstance = value ? InstanceType.Coin : InstanceType.None;
+        }
+
+        /// <summary>
         /// Sets the current instance type in front of the robot.
         /// </summary>
         public void SetInstance(InstanceType instance)
