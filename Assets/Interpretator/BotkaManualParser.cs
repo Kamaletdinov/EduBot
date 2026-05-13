@@ -170,7 +170,11 @@ namespace Plunt.Interpreter.Core
         private bool IsWhileStatementStart(string line)
         {
             string trimmed = line.ToLower().Trim();
-            return trimmed.StartsWith("пока (") || trimmed.StartsWith("while (");
+            // Поддерживаем оба формата: пока (монета) и пока({} монета)
+            return trimmed.StartsWith("пока (") || 
+                   trimmed.StartsWith("while (") ||
+                   trimmed.StartsWith("пока({") ||
+                   trimmed.StartsWith("while({");
         }
 
         private bool IsBlockEnd(string line)
@@ -352,14 +356,28 @@ namespace Plunt.Interpreter.Core
 
         private void ProcessWhileStatement(string line, int lineNumber)
         {
-            // Парсим условие: пока (монета) или while (coin)
-            Match match = Regex.Match(line.ToLower(), @"(пока|while)\s*\(\s*(не\s+|not\s+)?(монета|coin|объект|obj|пусто|space)\s*\)");
-            
-            if (!match.Success)
-                return;
+            string lowerLine = line.ToLower();
+            bool isNegated = false;
+            string instanceType = "";
 
-            bool isNegated = match.Groups[2].Success;
-            string instanceType = match.Groups[3].Value;
+            // Парсим условие с модификаторами: пока({} монета), пока({not} coin), пока({не} монета)
+            Match match = Regex.Match(lowerLine, @"(пока|while)\s*\(\s*\{\s*(not|не)?\s*\}\s*(монета|coin|объект|obj|пусто|space)\s*\)");
+            
+            if (match.Success)
+            {
+                isNegated = match.Groups[2].Success;
+                instanceType = match.Groups[3].Value;
+            }
+            else
+            {
+                // Парсим старое условие: пока (монета) или while (coin)
+                match = Regex.Match(lowerLine, @"(пока|while)\s*\(\s*(не\s+|not\s+)?(монета|coin|объект|obj|пусто|space)\s*\)");
+                if (!match.Success)
+                    return;
+
+                isNegated = match.Groups[2].Success;
+                instanceType = match.Groups[3].Value;
+            }
 
             int startIndex = _actions.Count;
 
