@@ -10,7 +10,13 @@ namespace Plunt.Interpreter.Actions
         Backwards,
         Right,
         Left,
-        EndProgram
+        EndProgram,
+        // Управление потоком
+        IfCondition,
+        IfEnd,
+        LoopStart,
+        LoopEnd,
+        LoopEndWhile
     }
 
     /// <summary>
@@ -23,15 +29,27 @@ namespace Plunt.Interpreter.Actions
         public string? Description { get; }
         public int SourceLineNumber { get; }
         public int SourceColumn { get; }
+        
+        // Дополнительные поля для условий и циклов
+        public int TargetIndex { get; }  // Целевой индекс для переходов
+        public string? ConditionInstance { get; }  // Тип условия (coin, obj, space)
+        public bool IsNegated { get; }  // Отрицание условия
+        public int RepeatCount { get; }  // Количество повторений для циклов
 
         public BotAction(ActionType type, int magnitude = 0, string? description = null, 
-                        int sourceLineNumber = -1, int sourceColumn = -1)
+                        int sourceLineNumber = -1, int sourceColumn = -1,
+                        int targetIndex = -1, string? conditionInstance = null,
+                        bool isNegated = false, int repeatCount = 0)
         {
             Type = type;
             Magnitude = magnitude;
             Description = description ?? type.ToString();
             SourceLineNumber = sourceLineNumber;
             SourceColumn = sourceColumn;
+            TargetIndex = targetIndex;
+            ConditionInstance = conditionInstance;
+            IsNegated = isNegated;
+            RepeatCount = repeatCount;
         }
 
         public static BotAction None(int lineNumber = -1, int column = -1) =>
@@ -51,6 +69,32 @@ namespace Plunt.Interpreter.Actions
 
         public static BotAction EndProgram(int lineNumber = -1, int column = -1) =>
             new BotAction(ActionType.EndProgram, 0, "Program ended", lineNumber, column);
+
+        // Условия if
+        public static BotAction IfCondition(string instanceType, bool isNegated, int targetIndex,
+            int lineNumber = -1, int column = -1) =>
+            new BotAction(ActionType.IfCondition, 0, 
+                $"Check if {(isNegated ? "not " : "")}{instanceType}", 
+                lineNumber, column, targetIndex, instanceType, isNegated);
+
+        public static BotAction IfEnd(int targetIndex, int lineNumber = -1, int column = -1) =>
+            new BotAction(ActionType.IfEnd, 0, "End of if block", lineNumber, column, targetIndex);
+
+        // Циклы for
+        public static BotAction LoopStart(int repeatCount, int lineNumber = -1, int column = -1) =>
+            new BotAction(ActionType.LoopStart, repeatCount, 
+                $"Loop start ({repeatCount} times)", lineNumber, column, repeatCount: repeatCount);
+
+        public static BotAction LoopEnd(int targetIndex, int repeatCount, int lineNumber = -1, int column = -1) =>
+            new BotAction(ActionType.LoopEnd, repeatCount, 
+                $"Loop end (repeat {repeatCount} times)", lineNumber, column, targetIndex, repeatCount: repeatCount);
+
+        // Циклы while
+        public static BotAction LoopEndWhile(int targetIndex, string instanceType, bool isNegated,
+            int lineNumber = -1, int column = -1) =>
+            new BotAction(ActionType.LoopEndWhile, 0,
+                $"While loop end (check: {(isNegated ? "not " : "")}{instanceType})", 
+                lineNumber, column, targetIndex, instanceType, isNegated);
 
         public override string ToString() => Description ?? Type.ToString();
     }

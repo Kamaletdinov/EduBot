@@ -1,0 +1,15 @@
+C:\Users\qFioofa\Desktop\edubot\test_runner\obj\Debug\net10.0\test_runner.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\qFioofa\Desktop\edubot\test_runner\obj\Debug\net10.0\test_runner.AssemblyInfoInputs.cache
+C:\Users\qFioofa\Desktop\edubot\test_runner\obj\Debug\net10.0\test_runner.AssemblyInfo.cs
+C:\Users\qFioofa\Desktop\edubot\test_runner\obj\Debug\net10.0\test_runner.csproj.CoreCompileInputs.cache
+C:\Users\qFioofa\Desktop\edubot\test_runner\obj\Debug\net10.0\test_runner.sourcelink.json
+C:\Users\qFioofa\Desktop\edubot\test_runner\bin\Debug\net10.0\test_runner.exe
+C:\Users\qFioofa\Desktop\edubot\test_runner\bin\Debug\net10.0\test_runner.deps.json
+C:\Users\qFioofa\Desktop\edubot\test_runner\bin\Debug\net10.0\test_runner.runtimeconfig.json
+C:\Users\qFioofa\Desktop\edubot\test_runner\bin\Debug\net10.0\test_runner.dll
+C:\Users\qFioofa\Desktop\edubot\test_runner\bin\Debug\net10.0\test_runner.pdb
+C:\Users\qFioofa\Desktop\edubot\test_runner\obj\Debug\net10.0\test_runner.dll
+C:\Users\qFioofa\Desktop\edubot\test_runner\obj\Debug\net10.0\refint\test_runner.dll
+C:\Users\qFioofa\Desktop\edubot\test_runner\obj\Debug\net10.0\test_runner.pdb
+C:\Users\qFioofa\Desktop\edubot\test_runner\obj\Debug\net10.0\test_runner.genruntimeconfig.cache
+C:\Users\qFioofa\Desktop\edubot\test_runner\obj\Debug\net10.0\ref\test_runner.dll
