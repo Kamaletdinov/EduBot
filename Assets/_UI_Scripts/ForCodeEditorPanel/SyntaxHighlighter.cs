@@ -1,33 +1,132 @@
 using UnityEngine;
 using TMPro;
 using System.Text.RegularExpressions;
+using UnityEngine.UI;
 
 public class NewMonoBehaviourScript : MonoBehaviour
 {
-    public TMP_InputField codeInput;      // поле ввода
-    public TextMeshProUGUI codeHighlight; // поле отображения (highlight)
-    
+    public TMP_InputField codeInput;      // РїРѕР»Рµ РІРІРѕРґР°
+    public TextMeshProUGUI codeHighlight; // РїРѕР»Рµ РѕС‚РѕР±СЂР°Р¶РµРЅРёСЏ (highlight)
+
+    private const float ExtraEditorHeight = 40f;
+    private const float LowerInfoOffset = 40f;
+
+    private RectTransform inputTextRect;
+    private RectTransform highlightRect;
+    private bool layoutExpanded;
+
     void Start()
     {
+        SetupScrollableHighlight();
         codeInput.onValueChanged.AddListener(OnCodeChanged);
         OnCodeChanged(codeInput.text);
     }
 
+    void LateUpdate()
+    {
+        SyncHighlightPosition();
+    }
+
     void OnCodeChanged(string newText)
     {
-        //будем преобразовывать в цветной полученый текст
+        //Р±СѓРґРµРј РїСЂРµРѕР±СЂР°Р·РѕРІС‹РІР°С‚СЊ РІ С†РІРµС‚РЅРѕР№ РїРѕР»СѓС‡РµРЅС‹Р№ С‚РµРєСЃС‚
         string highlighted = HighlightSyntax(newText);
         codeHighlight.text = highlighted;
+        SyncHighlightPosition();
     }
+
+    void OnDestroy()
+    {
+        if (codeInput != null)
+            codeInput.onValueChanged.RemoveListener(OnCodeChanged);
+    }
+
+    private void SetupScrollableHighlight()
+    {
+        if (codeInput == null || codeHighlight == null || codeInput.textViewport == null)
+            return;
+
+        ExpandEditorLayout();
+        codeInput.lineType = TMP_InputField.LineType.MultiLineNewline;
+        codeInput.scrollSensitivity = Mathf.Max(codeInput.scrollSensitivity, 18f);
+
+        if (codeInput.textViewport.GetComponent<RectMask2D>() == null)
+            codeInput.textViewport.gameObject.AddComponent<RectMask2D>();
+
+        inputTextRect = codeInput.textComponent != null ? codeInput.textComponent.rectTransform : null;
+        highlightRect = codeHighlight.rectTransform;
+
+        if (highlightRect.parent != codeInput.textViewport)
+            highlightRect.SetParent(codeInput.textViewport, false);
+
+        codeHighlight.raycastTarget = false;
+        codeHighlight.textWrappingMode = codeInput.textComponent != null
+            ? codeInput.textComponent.textWrappingMode
+            : TextWrappingModes.NoWrap;
+        codeHighlight.overflowMode = TextOverflowModes.Overflow;
+        SyncHighlightPosition();
+    }
+
+    private void ExpandEditorLayout()
+    {
+        if (layoutExpanded)
+            return;
+
+        RectTransform codeInputRect = codeInput.GetComponent<RectTransform>();
+        if (codeInputRect == null)
+            return;
+
+        RectTransform codeEditorPanel = codeInputRect.parent as RectTransform;
+        RectTransform insidePanel = codeEditorPanel != null ? codeEditorPanel.Find("InsidePanel") as RectTransform : null;
+
+        Vector2 codeSize = codeInputRect.sizeDelta;
+        Vector2 codePosition = codeInputRect.anchoredPosition;
+        codeSize.y += ExtraEditorHeight;
+        codePosition.y -= ExtraEditorHeight * 0.5f;
+        codeInputRect.sizeDelta = codeSize;
+        codeInputRect.anchoredPosition = codePosition;
+
+        if (insidePanel != null)
+        {
+            Vector2 infoPosition = insidePanel.anchoredPosition;
+            infoPosition.y -= LowerInfoOffset;
+            insidePanel.anchoredPosition = infoPosition;
+        }
+
+        RectTransform viewport = codeInput.textViewport;
+        viewport.anchorMin = new Vector2(0f, 0f);
+        viewport.anchorMax = new Vector2(1f, 1f);
+        viewport.offsetMin = new Vector2(10f, 8f);
+        viewport.offsetMax = new Vector2(-10f, -8f);
+
+        LayoutRebuilder.ForceRebuildLayoutImmediate(codeInputRect);
+        Canvas.ForceUpdateCanvases();
+
+        layoutExpanded = true;
+    }
+
+    private void SyncHighlightPosition()
+    {
+        if (inputTextRect == null || highlightRect == null)
+            return;
+
+        highlightRect.anchorMin = inputTextRect.anchorMin;
+        highlightRect.anchorMax = inputTextRect.anchorMax;
+        highlightRect.pivot = inputTextRect.pivot;
+        highlightRect.anchoredPosition = inputTextRect.anchoredPosition;
+        highlightRect.sizeDelta = inputTextRect.sizeDelta;
+        highlightRect.localScale = inputTextRect.localScale;
+    }
+
     /// <summary>
-    /// Коды цветов
-    /// белый (неопределённое)
-    /// #4EC9B0 – голубо-зелёный (команды движения)
-    /// #C586C0 – розово-сиреневый (управление: циклы, условия)
-    /// #DCDCAA – жёлто-золотой (сенсоры: монета, объект)
-    /// #B5CEA8 – светло-зелёный (числа)
-    /// #569CD6 – синий (директивы @)
-    /// #6A9955 – зелёный (комментарии)
+    /// РљРѕРґС‹ С†РІРµС‚РѕРІ
+    /// Р±РµР»С‹Р№ (РЅРµРѕРїСЂРµРґРµР»С‘РЅРЅРѕРµ)
+    /// #4EC9B0 вЂ“ РіРѕР»СѓР±Рѕ-Р·РµР»С‘РЅС‹Р№ (РєРѕРјР°РЅРґС‹ РґРІРёР¶РµРЅРёСЏ)
+    /// #C586C0 вЂ“ СЂРѕР·РѕРІРѕ-СЃРёСЂРµРЅРµРІС‹Р№ (СѓРїСЂР°РІР»РµРЅРёРµ: С†РёРєР»С‹, СѓСЃР»РѕРІРёСЏ)
+    /// #DCDCAA вЂ“ Р¶С‘Р»С‚Рѕ-Р·РѕР»РѕС‚РѕР№ (СЃРµРЅСЃРѕСЂС‹: РјРѕРЅРµС‚Р°, РѕР±СЉРµРєС‚)
+    /// #B5CEA8 вЂ“ СЃРІРµС‚Р»Рѕ-Р·РµР»С‘РЅС‹Р№ (С‡РёСЃР»Р°)
+    /// #569CD6 вЂ“ СЃРёРЅРёР№ (РґРёСЂРµРєС‚РёРІС‹ @)
+    /// #6A9955 вЂ“ Р·РµР»С‘РЅС‹Р№ (РєРѕРјРјРµРЅС‚Р°СЂРёРё)
     /// </summary>
     /// <param name="code"></param>
     /// <returns></returns>
@@ -35,32 +134,32 @@ public class NewMonoBehaviourScript : MonoBehaviour
     private string HighlightSyntax(string code)
     {
         if (string.IsNullOrEmpty(code)) return "";
-        // Экранируем HTML-теги (чтобы не сломать подсветку)
+        // Р­РєСЂР°РЅРёСЂСѓРµРј HTML-С‚РµРіРё (С‡С‚РѕР±С‹ РЅРµ СЃР»РѕРјР°С‚СЊ РїРѕРґСЃРІРµС‚РєСѓ)
         code = code.Replace("<", "&lt;").Replace(">", "&gt;");
 
-        // Комментарии
+        // РљРѕРјРјРµРЅС‚Р°СЂРёРё
         code = Regex.Replace(code, @"(//.*?)$", "<color=#6A9955>$1</color>", RegexOptions.Multiline);
         code = Regex.Replace(code, @"/\*.*?\*/", "<color=#6A9955>$0</color>", RegexOptions.Singleline);
-        // Директивы @
+        // Р”РёСЂРµРєС‚РёРІС‹ @
         code = Regex.Replace(code, @"(@\w+)", "<color=#569CD6>$1</color>");
-        // Команды движения
-        code = Regex.Replace(code, @"\b(вперед|forward)\b", "<color=#4EC9B0>$1</color>", RegexOptions.IgnoreCase);
-        code = Regex.Replace(code, @"\b(назад|backward)\b", "<color=#4EC9B0>$1</color>", RegexOptions.IgnoreCase);
-        code = Regex.Replace(code, @"\b(влево|left)\b", "<color=#4EC9B0>$1</color>", RegexOptions.IgnoreCase);
-        code = Regex.Replace(code, @"\b(вправо|right)\b", "<color=#4EC9B0>$1</color>", RegexOptions.IgnoreCase);
-        // Числа
+        // РљРѕРјР°РЅРґС‹ РґРІРёР¶РµРЅРёСЏ
+        code = Regex.Replace(code, @"\b(РІРїРµСЂРµРґ|forward)\b", "<color=#4EC9B0>$1</color>", RegexOptions.IgnoreCase);
+        code = Regex.Replace(code, @"\b(РЅР°Р·Р°Рґ|backward)\b", "<color=#4EC9B0>$1</color>", RegexOptions.IgnoreCase);
+        code = Regex.Replace(code, @"\b(РІР»РµРІРѕ|left)\b", "<color=#4EC9B0>$1</color>", RegexOptions.IgnoreCase);
+        code = Regex.Replace(code, @"\b(РІРїСЂР°РІРѕ|right)\b", "<color=#4EC9B0>$1</color>", RegexOptions.IgnoreCase);
+        // Р§РёСЃР»Р°
         code = Regex.Replace(code, @"\b(\d+)\b", "<color=#B5CEA8>$1</color>");
-        // Циклы и условия
-        code = Regex.Replace(code, @"\b(повтори|конец)\b", "<color=#C586C0>$1</color>", RegexOptions.IgnoreCase);
-        code = Regex.Replace(code, @"\b(если|иначе|то)\b", "<color=#C586C0>$1</color>", RegexOptions.IgnoreCase);
-        code = Regex.Replace(code, @"\b(пока|для)\b", "<color=#C586C0>$1</color>", RegexOptions.IgnoreCase);
+        // Р¦РёРєР»С‹ Рё СѓСЃР»РѕРІРёСЏ
+        code = Regex.Replace(code, @"\b(РїРѕРІС‚РѕСЂРё|РєРѕРЅРµС†)\b", "<color=#C586C0>$1</color>", RegexOptions.IgnoreCase);
+        code = Regex.Replace(code, @"\b(РµСЃР»Рё|РёРЅР°С‡Рµ|С‚Рѕ)\b", "<color=#C586C0>$1</color>", RegexOptions.IgnoreCase);
+        code = Regex.Replace(code, @"\b(РїРѕРєР°|РґР»СЏ)\b", "<color=#C586C0>$1</color>", RegexOptions.IgnoreCase);
         code = Regex.Replace(code, @"\b(while|for|if|else)\b", "<color=#C586C0>$1</color>", RegexOptions.IgnoreCase);
 
-        code = Regex.Replace(code, @"\b(не|not)\b", "<color=#C586C0>$1</color>", RegexOptions.IgnoreCase);
-        // Монета, объект, пусто
-        code = Regex.Replace(code, @"\b(монета|coin)\b", "<color=#DCDCAA>$1</color>", RegexOptions.IgnoreCase);
-        code = Regex.Replace(code, @"\b(объект|object|obj)\b", "<color=#DCDCAA>$1</color>", RegexOptions.IgnoreCase);
-        code = Regex.Replace(code, @"\b(пусто|space)\b", "<color=#DCDCAA>$1</color>", RegexOptions.IgnoreCase);
+        code = Regex.Replace(code, @"\b(РЅРµ|not)\b", "<color=#C586C0>$1</color>", RegexOptions.IgnoreCase);
+        // РњРѕРЅРµС‚Р°, РѕР±СЉРµРєС‚, РїСѓСЃС‚Рѕ
+        code = Regex.Replace(code, @"\b(РјРѕРЅРµС‚Р°|coin)\b", "<color=#DCDCAA>$1</color>", RegexOptions.IgnoreCase);
+        code = Regex.Replace(code, @"\b(РѕР±СЉРµРєС‚|object|obj)\b", "<color=#DCDCAA>$1</color>", RegexOptions.IgnoreCase);
+        code = Regex.Replace(code, @"\b(РїСѓСЃС‚Рѕ|space)\b", "<color=#DCDCAA>$1</color>", RegexOptions.IgnoreCase);
         return code;
     }
 }
