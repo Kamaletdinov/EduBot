@@ -3,7 +3,7 @@ using TMPro;
 using System.Text.RegularExpressions;
 using UnityEngine.UI;
 
-public class NewMonoBehaviourScript : MonoBehaviour
+public class SyncHighlightScript : MonoBehaviour
 {
     public TMP_InputField codeInput;      // поле ввода
     public TextMeshProUGUI codeHighlight; // поле отображения (highlight)
@@ -54,6 +54,18 @@ public class NewMonoBehaviourScript : MonoBehaviour
             codeInput.textViewport.gameObject.AddComponent<RectMask2D>();
 
         inputTextRect = codeInput.textComponent != null ? codeInput.textComponent.rectTransform : null;
+
+        if (codeInput.textComponent != null)
+        {
+            // Левый отступ 50 пикселей для обеспеченья места для нумерации
+            codeInput.textComponent.margin = new Vector4(50f, 0, 0, 0);
+        }
+        // Для подсветки
+        if (codeHighlight != null)
+        {
+            codeHighlight.margin = new Vector4(50f, 0, 0, 0);
+        }
+
         highlightRect = codeHighlight.rectTransform;
 
         if (highlightRect.parent != codeInput.textViewport)
