@@ -6,9 +6,6 @@ using Plunt.Interpreter.Sensors;
 
 namespace Plunt.Interpreter.Core
 {
-    /// <summary>
-    /// Main interpreter class that parses Botka language and executes commands step by step.
-    /// </summary>
     public class BotkaInterpreter : IDisposable
     {
         private readonly TreeSitterBinding _binding;
@@ -20,6 +17,7 @@ namespace Plunt.Interpreter.Core
         private int _currentLineNumber;
         private int _currentColumn;
         private string _sourceCode;
+        private bool _shouldStopParsing;
 
         private TreeSitterNode? _currentStatementNode;
 
@@ -36,35 +34,14 @@ namespace Plunt.Interpreter.Core
             _sourceCode = string.Empty;
         }
 
-        /// <summary>
-        /// Gets the current line number in the source code.
-        /// </summary>
         public int CurrentLineNumber => _currentLineNumber + 1;
-
-        /// <summary>
-        /// Gets the current column in the source code.
-        /// </summary>
         public int CurrentColumn => _currentColumn + 1;
-
-        /// <summary>
-        /// Gets the current statement node being processed.
-        /// </summary>
         public TreeSitterNode? CurrentStatementNode => _currentStatementNode;
-
-        /// <summary>
-        /// Gets whether the program has ended.
-        /// </summary>
         public bool IsProgramEnded => _isProgramEnded;
-
-        /// <summary>
-        /// Gets the current action index (step number).
-        /// </summary>
         public int CurrentStep => _currentActionIndex;
+        public int TotalActions => _actionQueue.Count;
+        public int RemainingActions => _actionQueue.Count - _currentActionIndex;
 
-        /// <summary>
-        /// Loads and parses the source code.
-        /// Falls back to manual parser if Tree-sitter fails.
-        /// </summary>
         public void LoadSourceCode(string sourceCode)
         {
             _sourceCode = sourceCode;
@@ -72,12 +49,12 @@ namespace Plunt.Interpreter.Core
             _isProgramEnded = false;
             _loopStack.Clear();
             _currentActionIndex = 0;
+            _shouldStopParsing = false;
 
             // Try Tree-sitter first
             try
             {
                 var tree = _binding.Parse(sourceCode);
-
                 if (!tree.HasErrors)
                 {
                     ProcessProgramNode(tree.RootNode);
@@ -87,24 +64,20 @@ namespace Plunt.Interpreter.Core
             }
             catch (Exception)
             {
-                // Tree-sitter failed, fall back to manual parser
+                // Fall through to manual parser
             }
 
-            // Fallback to manual parser
+            // Fallback: manual parser
             var manualParser = new BotkaManualParser();
             var actions = manualParser.Parse(sourceCode);
             _actionQueue.AddRange(actions);
             _currentActionIndex = 0;
         }
 
-        /// <summary>
-        /// Gets the next action to execute.
-        /// Handles conditions and loops at runtime.
-        /// Returns None action if program is ended or no more actions.
-        /// </summary>
+        // ==================== Runtime execution ====================
+
         public BotAction Next()
         {
-            // Если программа завершена
             if (_isProgramEnded || _currentActionIndex >= _actionQueue.Count)
             {
                 _isProgramEnded = true;
@@ -115,49 +88,20 @@ namespace Plunt.Interpreter.Core
             _currentLineNumber = action.SourceLineNumber;
             _currentColumn = action.SourceColumn;
 
-            // Обработка разных типов действий
             switch (action.Type)
             {
                 case ActionType.IfCondition:
                     return HandleIfCondition(action);
 
-                case ActionType.IfEnd:
-                    // Просто переходим к следующему действию
-                    _currentActionIndex++;
+                case ActionType.Jump:
+                    _currentActionIndex = action.TargetIndex >= 0 ? action.TargetIndex : _actionQueue.Count;
                     return Next();
 
-                case ActionType.IfElse:
-                    // Else блок начинается - просто продолжаем
-                    _currentActionIndex++;
-                    return Next();
-
-                case ActionType.IfElseIf:
-                    // Else-if блок начинается - просто продолжаем
-                    _currentActionIndex++;
-                    return Next();
-
-                case ActionType.IfElseEnd:
-                    // Конец if-else-if-else конструкции
-                    _currentActionIndex++;
-                    return Next();
+                case ActionType.WhileLoopStart:
+                    return HandleWhileLoopStart(action);
 
                 case ActionType.LoopStart:
-                    // Если это начало нового цикла (не возврат), добавляем в стек
-                    // Проверяем: если верхний элемент стека уже указывает на этот же LoopStart, значит это возврат - пропускаем
-                    if (_loopStack.Count == 0 || _loopStack.Peek().StartIndex != _currentActionIndex)
-                    {
-                        _loopStack.Push(new LoopExecutionContext
-                        {
-                            StartIndex = _currentActionIndex,
-                            RepeatCount = action.RepeatCount,
-                            CurrentIteration = 0,
-                            IsWhileLoop = false,
-                            ConditionInstance = null,
-                            IsNegated = false
-                        });
-                    }
-                    _currentActionIndex++;
-                    return Next();
+                    return HandleLoopStart(action);
 
                 case ActionType.LoopEnd:
                     return HandleLoopEnd(action);
@@ -165,37 +109,74 @@ namespace Plunt.Interpreter.Core
                 case ActionType.LoopEndWhile:
                     return HandleLoopEndWhile(action);
 
+                case ActionType.ParseError:
+                    _isProgramEnded = true;
+                    return action;
+
+                // Legacy no-ops
+                case ActionType.IfEnd:
+                case ActionType.IfElse:
+                case ActionType.IfElseIf:
+                case ActionType.IfElseEnd:
+                    _currentActionIndex++;
+                    return Next();
+
                 default:
-                    // Обычное действие (движение)
                     _currentActionIndex++;
                     return action;
             }
         }
 
-        private BotAction HandleIfCondition(BotAction conditionAction)
+        private BotAction HandleIfCondition(BotAction action)
         {
-            bool conditionMet = EvaluateCondition(conditionAction);
+            bool conditionMet = EvaluateCondition(action);
             _currentActionIndex++;
 
-            if (conditionMet)
-            {
-                // Условие истинно - выполняем блок, переходим к следующему действию
-                return Next();
-            }
-            else
-            {
-                // Условие ложно - пропускаем блок if
-                // Ищем соответствующий IfEnd и переходим к нему
-                int skipIndex = FindMatchingIfEnd(_currentActionIndex);
-                if (skipIndex >= 0)
-                {
-                    _currentActionIndex = skipIndex + 1;
-                }
-                return Next();
-            }
+            if (!conditionMet && action.TargetIndex >= 0)
+                _currentActionIndex = action.TargetIndex;
+
+            return Next();
         }
 
-        private BotAction HandleLoopEnd(BotAction loopEndAction)
+        private BotAction HandleWhileLoopStart(BotAction action)
+        {
+            // Pre-check: if condition is false, skip entire loop body.
+            bool conditionMet = EvaluateCondition(action);
+            if (!conditionMet)
+            {
+                _currentActionIndex = action.TargetIndex >= 0 ? action.TargetIndex : _actionQueue.Count;
+                return Next();
+            }
+
+            _loopStack.Push(new LoopExecutionContext
+            {
+                StartIndex = _currentActionIndex,
+                IsWhileLoop = true,
+                ConditionInstance = action.ConditionInstance,
+                IsNegated = action.IsNegated
+            });
+            _currentActionIndex++;
+            return Next();
+        }
+
+        private BotAction HandleLoopStart(BotAction action)
+        {
+            // Push for-loop context only on first entry.
+            if (_loopStack.Count == 0 || _loopStack.Peek().StartIndex != _currentActionIndex)
+            {
+                _loopStack.Push(new LoopExecutionContext
+                {
+                    StartIndex = _currentActionIndex,
+                    RepeatCount = action.RepeatCount,
+                    CurrentIteration = 0,
+                    IsWhileLoop = false
+                });
+            }
+            _currentActionIndex++;
+            return Next();
+        }
+
+        private BotAction HandleLoopEnd(BotAction action)
         {
             if (_loopStack.Count == 0)
             {
@@ -203,25 +184,22 @@ namespace Plunt.Interpreter.Core
                 return Next();
             }
 
-            var loopContext = _loopStack.Peek(); // Не弹出, проверяем
-            loopContext.CurrentIteration++;
+            var ctx = _loopStack.Peek();
+            ctx.CurrentIteration++;
 
-            if (loopContext.CurrentIteration < loopContext.RepeatCount)
+            if (ctx.CurrentIteration < ctx.RepeatCount)
             {
-                // Ещё есть итерации - возвращаемся к началу тела цикла (после LoopStart)
-                _currentActionIndex = loopContext.StartIndex + 1;
+                _currentActionIndex = ctx.StartIndex + 1; // back to first body action
             }
             else
             {
-                // Цикл завершён -弹出 из стека и продолжаем с следующего действия после LoopEnd
                 _loopStack.Pop();
                 _currentActionIndex++;
             }
-
             return Next();
         }
 
-        private BotAction HandleLoopEndWhile(BotAction loopEndAction)
+        private BotAction HandleLoopEndWhile(BotAction action)
         {
             if (_loopStack.Count == 0)
             {
@@ -229,136 +207,56 @@ namespace Plunt.Interpreter.Core
                 return Next();
             }
 
-            var loopContext = _loopStack.Peek();
+            var ctx = _loopStack.Peek();
 
-            // Проверяем условие while снова
-            bool conditionMet = EvaluateWhileCondition(loopEndAction);
+            bool conditionMet;
+            if (ctx.ConditionInstance != null)
+                conditionMet = EvaluateConditionByParts(ctx.ConditionInstance, ctx.IsNegated);
+            else
+                conditionMet = EvaluateCondition(action); // legacy fallback
 
             if (conditionMet)
             {
-                // Условие истинно - возвращаемся к началу тела цикла (после LoopStart)
-                _currentActionIndex = loopContext.StartIndex + 1;
+                _currentActionIndex = ctx.StartIndex + 1; // back to first body action
             }
             else
             {
-                // Условие ложно - цикл завершён,弹出 из стека
                 _loopStack.Pop();
                 _currentActionIndex++;
             }
-
             return Next();
         }
 
-        private bool EvaluateCondition(BotAction conditionAction)
-        {
-            if (conditionAction.ConditionInstance == null)
-                return false;
+        // ==================== Condition evaluation ====================
 
-            bool result = conditionAction.ConditionInstance.ToLower() switch
+        private bool EvaluateCondition(BotAction action)
+        {
+            if (action.ConditionInstance == null) return false;
+            return EvaluateConditionByParts(action.ConditionInstance, action.IsNegated);
+        }
+
+        private bool EvaluateConditionByParts(string instance, bool negated)
+        {
+            bool result = instance.ToLower() switch
             {
-                "coin" or "монета" => _sensorProvider.IsCoinInFront(),
-                "obj" or "объект" => _sensorProvider.IsObjectInFront(),
-                "space" or "пусто" => _sensorProvider.IsSpaceInFront(),
+                "coin" or "монета"   => _sensorProvider.IsCoinInFront(),
+                "obj"  or "объект"   => _sensorProvider.IsObjectInFront(),
+                "space" or "пусто"  => _sensorProvider.IsSpaceInFront(),
                 _ => false
             };
-
-            return conditionAction.IsNegated ? !result : result;
+            return negated ? !result : result;
         }
 
-        private bool EvaluateWhileCondition(BotAction loopEndAction)
-        {
-            if (loopEndAction.ConditionInstance == null)
-                return false;
-
-            bool result = loopEndAction.ConditionInstance.ToLower() switch
-            {
-                "coin" or "монета" => _sensorProvider.IsCoinInFront(),
-                "obj" or "объект" => _sensorProvider.IsObjectInFront(),
-                "space" or "пусто" => _sensorProvider.IsSpaceInFront(),
-                _ => false
-            };
-
-            return loopEndAction.IsNegated ? !result : result;
-        }
-
-        private int FindMatchingIfEnd(int startIndex)
-        {
-            int depth = 1;
-            for (int i = startIndex; i < _actionQueue.Count; i++)
-            {
-                var action = _actionQueue[i];
-                if (action.Type == ActionType.IfCondition)
-                {
-                    depth++;
-                }
-                else if (action.Type == ActionType.IfEnd || action.Type == ActionType.IfElseEnd)
-                {
-                    depth--;
-                    if (depth == 0)
-                    {
-                        return i;
-                    }
-                }
-                else if (action.Type == ActionType.IfElse || action.Type == ActionType.IfElseIf)
-                {
-                    // Else и else-if сбрасывают глубину на 0, так как это альтернативные ветки
-                    // Но мы должны продолжить поиск IfEnd после else/else-if блока
-                    if (depth == 1)
-                    {
-                        // Мы в верхнем уровне if, else/else-if означает переход к альтернативной ветке
-                        // Пропускаем этот блок и ищем его конец
-                        int elseDepth = 1;
-                        for (int j = i + 1; j < _actionQueue.Count; j++)
-                        {
-                            var elseAction = _actionQueue[j];
-                            if (elseAction.Type == ActionType.IfCondition)
-                            {
-                                elseDepth++;
-                            }
-                            else if (elseAction.Type == ActionType.IfEnd || elseAction.Type == ActionType.IfElseEnd)
-                            {
-                                elseDepth--;
-                                if (elseDepth == 0)
-                                {
-                                    return j;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            return -1; // Не найдено
-        }
-
-        /// <summary>
-        /// Peeks at the next action without advancing the counter.
-        /// </summary>
-        public BotAction PeekNext()
-        {
-            if (_isProgramEnded || _currentActionIndex >= _actionQueue.Count)
-            {
-                return BotAction.EndProgram(_currentLineNumber, _currentColumn);
-            }
-
-            return _actionQueue[_currentActionIndex];
-        }
-
-        /// <summary>
-        /// Gets the total number of actions in the program.
-        /// </summary>
-        public int TotalActions => _actionQueue.Count;
-
-        /// <summary>
-        /// Gets the remaining number of actions.
-        /// </summary>
-        public int RemainingActions => _actionQueue.Count - _currentActionIndex;
+        // ==================== TreeSitter AST → action queue ====================
 
         private void ProcessProgramNode(TreeSitterNode node)
         {
+            _shouldStopParsing = false;
             if (node.Type == "program" || node.Type == "source_file")
             {
                 foreach (var child in node.Children)
                 {
+                    if (_shouldStopParsing) break;
                     ProcessNode(child);
                 }
             }
@@ -370,6 +268,8 @@ namespace Plunt.Interpreter.Core
 
         private void ProcessNode(TreeSitterNode node)
         {
+            if (_shouldStopParsing) return;
+
             _currentLineNumber = node.StartLine;
             _currentStatementNode = node;
 
@@ -379,7 +279,7 @@ namespace Plunt.Interpreter.Core
                     break;
 
                 case "end_directive":
-                    _isProgramEnded = true;
+                    _shouldStopParsing = true;
                     break;
 
                 case "if_statement":
@@ -406,39 +306,49 @@ namespace Plunt.Interpreter.Core
         private void ProcessIfStatement(TreeSitterNode node)
         {
             var conditionNode = GetChildByType(node, "condition");
-            var thenBlockNode = GetChildByType(node, "block");
-            var elseBlockNode = GetChildByType(node, "else_clause");
+            if (conditionNode == null) return;
 
-            if (conditionNode == null)
-                return;
-
-            bool conditionResult = EvaluateCondition(conditionNode);
-
-            if (conditionResult)
+            var (instance, isNegated) = ExtractCondition(conditionNode);
+            if (instance == null)
             {
-                if (thenBlockNode != null)
+                _actionQueue.Add(BotAction.ParseError("Could not resolve if-condition instance", node.StartLine, node.StartColumn));
+                return;
+            }
+
+            // Emit IfCondition with placeholder target (filled in below via backpatching).
+            int condIdx = _actionQueue.Count;
+            _actionQueue.Add(BotAction.IfCondition(instance, isNegated, -1, node.StartLine, node.StartColumn));
+
+            // Emit then-block.
+            var thenBlock = GetChildByType(node, "block");
+            if (thenBlock != null) ProcessBlock(thenBlock);
+
+            var elseClause = GetChildByType(node, "else_clause");
+            if (elseClause != null)
+            {
+                // Emit Jump to skip else block when if-branch was taken.
+                int jumpIdx = _actionQueue.Count;
+                _actionQueue.Add(BotAction.Jump(-1, node.StartLine, node.StartColumn));
+
+                // IfCondition jumps to the first action of the else block (right after Jump).
+                _actionQueue[condIdx].TargetIndex = _actionQueue.Count;
+
+                var nestedIf = GetChildByType(elseClause, "if_statement");
+                if (nestedIf != null)
+                    ProcessIfStatement(nestedIf); // else-if chain (recursive)
+                else
                 {
-                    ProcessBlock(thenBlockNode);
+                    var elseBlock = GetChildByType(elseClause, "block");
+                    if (elseBlock != null) ProcessBlock(elseBlock);
                 }
+
+                // Jump targets the action after the entire if-else construct.
+                _actionQueue[jumpIdx].TargetIndex = _actionQueue.Count;
             }
             else
             {
-                if (elseBlockNode != null)
-                {
-                    var elseIfNode = GetChildByType(elseBlockNode, "if_statement");
-                    if (elseIfNode != null)
-                    {
-                        ProcessIfStatement(elseIfNode);
-                    }
-                    else
-                    {
-                        var elseBlock = GetChildByType(elseBlockNode, "block");
-                        if (elseBlock != null)
-                        {
-                            ProcessBlock(elseBlock);
-                        }
-                    }
-                }
+                // No else: IfCondition jumps past the then-block.
+                _actionQueue[condIdx].TargetIndex = _actionQueue.Count;
             }
         }
 
@@ -446,116 +356,162 @@ namespace Plunt.Interpreter.Core
         {
             var conditionNode = GetChildByType(node, "condition");
             var bodyNode = GetChildByType(node, "block");
+            if (conditionNode == null || bodyNode == null) return;
 
-            if (conditionNode == null || bodyNode == null)
-                return;
-
-            int maxIterations = 1000;
-            int iterations = 0;
-
-            while (EvaluateCondition(conditionNode) && iterations < maxIterations)
+            var (instance, isNegated) = ExtractCondition(conditionNode);
+            if (instance == null)
             {
-                ProcessBlock(bodyNode);
-                iterations++;
+                _actionQueue.Add(BotAction.ParseError("Could not resolve while-condition instance", node.StartLine, node.StartColumn));
+                return;
             }
+
+            // Emit WhileLoopStart with placeholder skip-target.
+            int loopStartIdx = _actionQueue.Count;
+            _actionQueue.Add(BotAction.WhileLoopStart(instance, isNegated, -1, node.StartLine, node.StartColumn));
+
+            ProcessBlock(bodyNode);
+
+            // LoopEndWhile re-checks condition and jumps back to body start (StartIndex+1) if still true.
+            _actionQueue.Add(BotAction.LoopEndWhile(loopStartIdx, instance, isNegated, node.StartLine, node.StartColumn));
+
+            // WhileLoopStart skip-target = first action after LoopEndWhile.
+            _actionQueue[loopStartIdx].TargetIndex = _actionQueue.Count;
         }
 
         private void ProcessForStatement(TreeSitterNode node)
         {
             var countNode = GetChildByType(node, "number");
             var bodyNode = GetChildByType(node, "block");
+            if (countNode == null || bodyNode == null) return;
 
-            if (countNode == null || bodyNode == null)
-                return;
-
-            if (int.TryParse(countNode.Text, out int count) && count > 0)
+            if (!int.TryParse(countNode.Text, out int count) || count <= 0)
             {
-                for (int i = 0; i < count; i++)
-                {
-                    ProcessBlock(bodyNode);
-                }
+                _actionQueue.Add(BotAction.ParseError(
+                    $"for loop requires a positive integer, got: '{countNode.Text}'",
+                    node.StartLine, node.StartColumn));
+                return;
             }
+
+            int loopStartIdx = _actionQueue.Count;
+            _actionQueue.Add(BotAction.LoopStart(count, node.StartLine, node.StartColumn));
+
+            ProcessBlock(bodyNode);
+
+            _actionQueue.Add(BotAction.LoopEnd(loopStartIdx, count, node.StartLine, node.StartColumn));
         }
 
         private void ProcessBlock(TreeSitterNode blockNode)
         {
             foreach (var child in blockNode.Children)
             {
+                if (_shouldStopParsing) break;
                 if (child.Type != "{" && child.Type != "}")
-                {
                     ProcessNode(child);
-                }
             }
         }
 
         private void ProcessActionStatement(TreeSitterNode node)
         {
-            var actionType = GetChildByType(node, "action_type");
+            var actionTypeNode = GetChildByType(node, "action_type");
             var numberNode = GetChildByType(node, "number");
-
-            if (actionType == null)
-                return;
+            if (actionTypeNode == null) return;
 
             int magnitude = 0;
-            if (numberNode != null && int.TryParse(numberNode.Text, out int parsedNumber))
+            if (numberNode != null)
             {
-                magnitude = parsedNumber;
+                string numText = numberNode.Text.Trim();
+                if (!int.TryParse(numText, out magnitude))
+                {
+                    _actionQueue.Add(BotAction.ParseError(
+                        $"Invalid number: '{numText}'. Only integers are supported.",
+                        node.StartLine, node.StartColumn));
+                    return;
+                }
+                if (numText == "-0" || numText == "+0")
+                {
+                    _actionQueue.Add(BotAction.ParseError(
+                        $"Invalid number: '{numText}'.",
+                        node.StartLine, node.StartColumn));
+                    return;
+                }
             }
 
-            _currentLineNumber = node.StartLine;
-            _currentColumn = node.StartColumn;
-
-            var actionText = actionType.Text.ToLower().Trim();
-
+            string actionText = actionTypeNode.Text.ToLower().Trim();
             BotAction action = actionText switch
             {
-                "forward" or "вперед" => BotAction.Forward(magnitude, _currentLineNumber, _currentColumn),
-                "backwards" or "назад" => BotAction.Backwards(magnitude, _currentLineNumber, _currentColumn),
-                "right" or "вправо" => BotAction.Right(magnitude, _currentLineNumber, _currentColumn),
-                "left" or "влево" => BotAction.Left(magnitude, _currentLineNumber, _currentColumn),
-                _ => BotAction.None(_currentLineNumber, _currentColumn)
+                "forward"   or "вперед"  => BotAction.Forward(magnitude, node.StartLine, node.StartColumn),
+                "backwards" or "назад"   => BotAction.Backwards(magnitude, node.StartLine, node.StartColumn),
+                "right"     or "вправо"  => BotAction.Right(magnitude, node.StartLine, node.StartColumn),
+                "left"      or "влево"   => BotAction.Left(magnitude, node.StartLine, node.StartColumn),
+                _ => BotAction.None(node.StartLine, node.StartColumn)
             };
 
             _actionQueue.Add(action);
         }
 
-        private bool EvaluateCondition(TreeSitterNode conditionNode)
+        // ==================== Helpers ====================
+
+        private static readonly HashSet<string> _knownInstances =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            { "coin", "монета", "obj", "объект", "space", "пусто" };
+
+        private static readonly HashSet<string> _negationKeywords =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            { "not", "не" };
+
+        private (string? instance, bool isNegated) ExtractCondition(TreeSitterNode conditionNode)
         {
+            // Primary lookup: tree-sitter typed nodes.
             var notNode = GetChildByType(conditionNode, "not_modifier");
             var instanceNode = GetChildByType(conditionNode, "instance");
 
-            if (instanceNode == null)
-                return false;
+            string? instance = instanceNode?.Text.ToLower().Trim();
+            bool isNegated = notNode != null;
 
-            var instanceText = instanceNode.Text.ToLower().Trim();
-
-            bool result = instanceText switch
+            // Fallback: scan every descendant's text for a recognised instance keyword.
+            // Handles formats like (coin) where tree-sitter may not wrap in an "instance" node.
+            if (instance == null)
             {
-                "coin" or "монета" => _sensorProvider.IsCoinInFront(),
-                "obj" or "объект" => _sensorProvider.IsObjectInFront(),
-                "space" or "пусто" => _sensorProvider.IsSpaceInFront(),
-                _ => false
-            };
+                ScanDescendantsForCondition(conditionNode, ref instance, ref isNegated);
+            }
 
-            return notNode != null ? !result : result;
+            return (instance, isNegated);
+        }
+
+        private void ScanDescendantsForCondition(TreeSitterNode node, ref string? instance, ref bool isNegated)
+        {
+            string text = node.Text.ToLower().Trim();
+
+            if (_knownInstances.Contains(text))
+            {
+                instance ??= text;
+                return;
+            }
+            if (_negationKeywords.Contains(text))
+            {
+                isNegated = true;
+            }
+
+            foreach (var child in node.Children)
+                ScanDescendantsForCondition(child, ref instance, ref isNegated);
         }
 
         private TreeSitterNode? GetChildByType(TreeSitterNode node, string type)
         {
             foreach (var child in node.Children)
             {
-                if (child.Type == type)
-                {
-                    return child;
-                }
-
+                if (child.Type == type) return child;
                 var found = GetChildByType(child, type);
-                if (found != null)
-                {
-                    return found;
-                }
+                if (found != null) return found;
             }
             return null;
+        }
+
+        public BotAction PeekNext()
+        {
+            if (_isProgramEnded || _currentActionIndex >= _actionQueue.Count)
+                return BotAction.EndProgram(_currentLineNumber, _currentColumn);
+            return _actionQueue[_currentActionIndex];
         }
 
         public void Dispose()

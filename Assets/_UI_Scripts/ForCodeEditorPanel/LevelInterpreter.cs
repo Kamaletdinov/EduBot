@@ -32,18 +32,18 @@ public class LevelInterpreter : MonoBehaviour
     private SensorProvider sensorProvider;
     private Coroutine executionCoroutine;
     private bool isRunning = false;
-    private bool programExecuted = false; // флаг, что программа уже была единажды запущена
+    private bool programExecuted = false; // пїЅпїЅпїЅпїЅ, пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 
-    // Статистика
+    // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
     private int totalCoins = 0;
-    private int stepsTaken = 0; // шаги если захотим учитывать в дальнейшем
+    private int stepsTaken = 0; // пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 
-    private bool levelCompleted = false;   // цель достигнута (условие для конца уровня)
-    private bool isCompleting = false;     // индикатор того, что уже запущен процесс завершения
+    private bool levelCompleted = false;   // пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ (пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ)
+    private bool isCompleting = false;     // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ, пїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 
-    private MoveResult lastActionResult = MoveResult.Success; //для вывода подсказок при ошибках
+    private MoveResult lastActionResult = MoveResult.Success; //пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ
 
-    // ==================== ЖИЗНЕННЫЙ ЦИКЛ =========================
+    // ==================== пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ =========================
     void Start()
     {
         sensorProvider = new SensorProvider(tileMap, robot);
@@ -51,17 +51,17 @@ public class LevelInterpreter : MonoBehaviour
 
         robot.OnStepDone += OnRobotStepDone;
 
-        // Подсчёт монет на уровне
+        // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ
         totalCoins = CountTotalCoins();
 
         /// <summary>
-        /// Для сохранения кода
+        /// пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ
         /// </summary>
         /// <returns></returns>
 
-        // Подписка на изменение текста
+        // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ
         codeInput.onValueChanged.AddListener(OnCodeChanged);
-        // Загрузка сохранённого кода для текущего уровня
+        // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ
         string savedCode = ProgressManager.LoadCode(GameData.currentLevelIndex);
         if (!string.IsNullOrEmpty(savedCode))
         {
@@ -71,20 +71,20 @@ public class LevelInterpreter : MonoBehaviour
         robot.OnCoinCollected += OnCoinCollected;
         robot.OnCommandDone += OnRobotCommandDone;
 
-        // Связываем с кнопками UI
+        // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ UI
         runButton.onClick.AddListener(RunProgram);
         stopButton.onClick.AddListener(StopProgram);
         resetButton.onClick.AddListener(ResetLevel);
         clearButton.onClick.AddListener(() => codeInput.text = "");
 
-        errorText.text = "<color=yellow>Введите программу</color>";
+        errorText.text = "<color=yellow>пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ</color>";
         UpdateStatsUI();
     }
 
     void OnDestroy()
     {
         if (interpreter != null)
-            //    !!!! строка ниже включена только при оригинальном интерпретаторе
+            //    !!!! пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
             interpreter.Dispose();
         if (robot != null)
         {
@@ -97,32 +97,32 @@ public class LevelInterpreter : MonoBehaviour
             codeInput.onValueChanged.RemoveListener(OnCodeChanged);
     }
 
-    // ==================== ПУБЛИЧНЫЕ МЕТОДЫ ДЛЯ КНОПОК ====================
+    // ==================== пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ ====================
 
-    //------------ Загрузка и выполнение программы ---------------------
+    //------------ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ ---------------------
 
     public void RunProgram()
     {
-        if (isRunning || programExecuted) return; //нельзя запускать повторно 
+        if (isRunning || programExecuted) return; //пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ 
         string source = codeInput.text;
       
         if (string.IsNullOrWhiteSpace(source))
         {
-            errorText.text = "<color=yellow>Введите программу!</color>";
+            errorText.text = "<color=yellow>пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ!</color>";
             return;
         }
         errorText.text = "";
         isRunning = true;
-        programExecuted = true;          // запоминаем, что программа уже была запущена 1 раз
-        runButton.interactable = false;  // делаем кнопку Run неактивной 
-        // ===== используем временный парсер (закомментирован после исправления оригинального) =====
+        programExecuted = true;          // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ, пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ 1 пїЅпїЅпїЅ
+        runButton.interactable = false;  // пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ Run пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ 
+        // ===== пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ (пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ) =====
 
         ///executionCoroutine = StartCoroutine(ExecuteCustomProgram(source));
 
         // ==================================================
 
-        // ===== ОРИГИНАЛЬНЫЙ ИНТЕРПРЕТАТОР =====
-        // Логи для баг-репорта
+        // ===== пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ =====
+        // пїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅ-пїЅпїЅпїЅпїЅпїЅпїЅпїЅ
         Debug.Log("-----Botka Interpreter Test-----");
         Debug.Log($"Code length: {source.Length}");
         Debug.Log($"Code preview: {source.Substring(0, Mathf.Min(200, source.Length))}");
@@ -137,7 +137,7 @@ public class LevelInterpreter : MonoBehaviour
         catch (Exception ex)
         {
             Debug.LogError($"Interpreter ERROR: {ex.Message}\n{ex.StackTrace}");
-            errorText.text = $"<color=red>Ошибка в коде: {ex.Message}</color>";
+            errorText.text = $"<color=red>пїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ: {ex.Message}</color>";
             isRunning = false;
             return;
         }
@@ -148,69 +148,69 @@ public class LevelInterpreter : MonoBehaviour
         if (executionCoroutine != null)
             StopCoroutine(executionCoroutine);
         isRunning = false;
-        currentLineText.text = "Остановлено";
+        currentLineText.text = "пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ";
     }
 
     public void ResetLevel()
     {
         StopProgram();
-        //Сброс флагов при рестарте уровня
+        //пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ
         levelCompleted = false;
         isCompleting = false;
         programExecuted = false; 
-        runButton.interactable = true; // активируем кнопку Run
-        // Перезагружаем сцену (проще всего)
+        runButton.interactable = true; // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ Run
+        // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ (пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ)
         UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
     }
 
     public void GoToMainMenu()
     {
-        // Останавим выполнение программ, если те имеются
+        // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ, пїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ
         StopProgram();
-        // Сбрасываем флаги завершения уровня (чтобы при следующем запуске уровня всё было чисто)
+        // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ (пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ)
         levelCompleted = false;
         isCompleting = false;
-        // Загружаем главное меню
+        // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ
         SceneManager.LoadScene(0);
     }
 
-    //тест кнопка 
+    //пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ 
     public void TestMove()
     {
         if (robot != null)
         {
             robot.TurnLeft(1);
             robot.MoveForward(1);
-            Debug.Log("Тест движения: робот должен сделать шаг");
+            Debug.Log("пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ: пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ");
         }
         else
         {
-            Debug.LogError("Robot не назначен в LevelInterpreter!");
+            Debug.LogError("Robot пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ LevelInterpreter!");
         }
     }
 
-    // ==================== ОБРАБОТЧИКИ СОБЫТИЙ РОБОТА И UI ================
+    // ==================== пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅ UI ================
     private void OnCoinCollected(int collectedCount)
     {
         UpdateStatsUI();
-        // Проверка, все ли монеты собраны
+        // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ, пїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ
         if (collectedCount >= totalCoins && totalCoins > 0)
         {
-            levelCompleted = true; // цель достигнута
-            Debug.Log("Все монеты собраны. Ждём окончания команд");
+            levelCompleted = true; // пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
+            Debug.Log("пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ. пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ");
             //CompleteLevelSuccess();
         }
     }
 
     private void OnRobotCommandDone(MoveResult result)
     {
-        // Если команда завершилась с Finished – уровень пройден
+        // пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ Finished пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ
         lastActionResult = result;
         Debug.Log($"[LevelInterpreter] OnRobotCommandDone: {result}");
         if (result == MoveResult.Finished)
         {
             levelCompleted = true;
-            Debug.Log("Робот достиг финиша. Ждём окончания команд.");
+            Debug.Log("пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ. пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ.");
         }
     }
 
@@ -223,25 +223,25 @@ public class LevelInterpreter : MonoBehaviour
     }
 
     /// <summary>
-    /// Для сохранения кода
+    /// пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ
     /// </summary>
     /// <returns></returns>
     private void OnCodeChanged(string newCode)
     {
-        // Сохраняем код при каждом изменении
+        // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
         ProgressManager.SaveCode(GameData.currentLevelIndex, newCode);
     }
 
     private void UpdateStatsUI()
     {
         if (statsText != null)
-            statsText.text = $"Монет: {robot.CoinsCollected}/{totalCoins}";
+            statsText.text = $"пїЅпїЅпїЅпїЅпїЅ: {robot.CoinsCollected}/{totalCoins}";
     }
 
-    // ==================== ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ (ОБЩИЕ) =================
+    // ==================== пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ (пїЅпїЅпїЅпїЅпїЅ) =================
     private int CountTotalCoins()
     {
-        // Ищем все объекты с тегом coin_tile/через Map
+        // пїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅ coin_tile/пїЅпїЅпїЅпїЅпїЅ Map
         GameObject[] coins = GameObject.FindGameObjectsWithTag("coin_tile");
         return coins.Length;
     }
@@ -257,9 +257,9 @@ public class LevelInterpreter : MonoBehaviour
     {
         int stars = 0;
         if (robot.CoinsCollected == totalCoins)
-            stars += 3; // 3 звезды за все монеты
-                        // ещё условия...
-                        // Можно вычислить на основе шагов, но пока 
+            stars += 3; // 3 пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ
+                        // пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ...
+                        // пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ, пїЅпїЅ пїЅпїЅпїЅпїЅ 
         return stars;
     }
 
@@ -268,19 +268,19 @@ public class LevelInterpreter : MonoBehaviour
         Debug.Log($"CompleteLevelSuccess: levelEnd = {levelEnd?.name ?? "null"}, isRunning = {isRunning}");
         if (levelEnd != null)
         {
-            ProgressManager.SaveCode(GameData.currentLevelIndex, codeInput.text); // страховочное сохранение кода уровня
+            ProgressManager.SaveCode(GameData.currentLevelIndex, codeInput.text); // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ
             int stars = CalculateStars();
-            Debug.Log($"Вызов levelEnd.CompleteLevel со звёздами {stars}");
-            errorText.text = $"<color=green>Уровень пройден! Получено {stars} звезды.</color>";
+            Debug.Log($"пїЅпїЅпїЅпїЅпїЅ levelEnd.CompleteLevel пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ {stars}");
+            errorText.text = $"<color=green>пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ! пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ {stars} пїЅпїЅпїЅпїЅпїЅпїЅ.</color>";
             levelEnd.CompleteLevel(stars, codeInput.text);
         }
         else
         {
-            Debug.LogError("LevelEnd не назначен в инспекторе");
+            Debug.LogError("LevelEnd пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ");
         }
     }
 
-    // ==================== ВРЕМЕННЫЙ ПАРСЕР (НЕАКТИВЕН СЕЙЧАС) ==============
+    // ==================== пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ (пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ) ==============
     private IEnumerator ExecuteCustomProgram(string source)
     {
         string[] lines = source.Split('\n');
@@ -290,12 +290,12 @@ public class LevelInterpreter : MonoBehaviour
         for (int i = 0; i < commands.Count; i++)
         {
             var cmd = commands[i];
-            currentLineText.text = $"Строка: {cmd.LineNumber} (команда {step + 1})";
-            // Подсветка строки: можно менять цвет фона в InputField, но проще пока просто текст
+            currentLineText.text = $"пїЅпїЅпїЅпїЅпїЅпїЅ: {cmd.LineNumber} (пїЅпїЅпїЅпїЅпїЅпїЅпїЅ {step + 1})";
+            // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ: пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅ InputField, пїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ
             bool success = ExecuteCustomCommand(cmd);
             if (!success)
             {
-                errorText.text = $"Ошибка на строке {cmd.LineNumber}: {cmd.RawText}";
+                errorText.text = $"пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ {cmd.LineNumber}: {cmd.RawText}";
                 yield break;
             }
             step++;
@@ -303,13 +303,13 @@ public class LevelInterpreter : MonoBehaviour
             yield return new WaitForSeconds(0.2f);
             UpdateStatsUI();
         }
-        currentLineText.text = "Программа завершена";
+        currentLineText.text = "пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ";
 
-        // Дожидаемся окончания анимации последнего движения (на случай, если оно ещё идёт)
+        // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ (пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ, пїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅ)
         while (robot.IsMoving)
             yield return null;
 
-        // Теперь проверяем, достигнута ли цель
+        // пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ, пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅ
         if (levelCompleted && !isCompleting)
         {
             isCompleting = true;
@@ -317,7 +317,7 @@ public class LevelInterpreter : MonoBehaviour
         }
         else if (!levelCompleted)
         {
-            errorText.text = "Программа завершена, но цель не достигнута!";
+            errorText.text = "пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ, пїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ!";
         }
         isRunning = false;
     }
@@ -332,13 +332,13 @@ public class LevelInterpreter : MonoBehaviour
         {
             string line = lines[i].Trim();
             if (string.IsNullOrEmpty(line) || line.StartsWith("//")) continue;
-            if (line.StartsWith("@")) continue; // пропускаем пока @start, @end 
+            if (line.StartsWith("@")) continue; // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ @start, @end 
 
-            // Удаляем точку с запятой в конце?
+            // пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅ?
             if (line.EndsWith(";")) line = line.Substring(0, line.Length - 1);
 
-            // Обработка циклов "повтори N"
-            if (line.StartsWith("повтори"))
+            // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ "пїЅпїЅпїЅпїЅпїЅпїЅпїЅ N"
+            if (line.StartsWith("пїЅпїЅпїЅпїЅпїЅпїЅпїЅ"))
             {
                 var parts = line.Split(' ');
                 if (parts.Length >= 2 && int.TryParse(parts[1], out int count))
@@ -348,7 +348,7 @@ public class LevelInterpreter : MonoBehaviour
                     continue;
                 }
             }
-            else if (line == "конец")
+            else if (line == "пїЅпїЅпїЅпїЅпїЅ")
             {
                 if (repeatBlock != null && repeatCount > 0)
                 {
@@ -360,7 +360,7 @@ public class LevelInterpreter : MonoBehaviour
                 continue;
             }
 
-            // Если мы внутри блока повторения, добавляем в блок
+            // пїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ, пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅ
             if (repeatBlock != null)
             {
                 repeatBlock.Add(ParseSingleCommand(line, i + 1));
@@ -370,7 +370,7 @@ public class LevelInterpreter : MonoBehaviour
                 commands.Add(ParseSingleCommand(line, i + 1));
             }
         }
-        Debug.Log($"Команд распаршено: {commands.Count}");
+        Debug.Log($"пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ: {commands.Count}");
         foreach (var c in commands) Debug.Log($"{c.Type} {c.Value}");
         return commands;
     }
@@ -378,25 +378,25 @@ public class LevelInterpreter : MonoBehaviour
     private CustomCommand ParseSingleCommand(string line, int lineNum)
     {
         var cmd = new CustomCommand { RawText = line, LineNumber = lineNum };
-        if (line.StartsWith("forward") || line.StartsWith("вперед"))
+        if (line.StartsWith("forward") || line.StartsWith("пїЅпїЅпїЅпїЅпїЅпїЅ"))
         {
             cmd.Type = "forward";
             var parts = line.Split(' ');
             cmd.Value = parts.Length > 1 ? int.Parse(parts[1]) : 1;
         }
-        else if (line.StartsWith("backward") || line.StartsWith("назад"))
+        else if (line.StartsWith("backward") || line.StartsWith("пїЅпїЅпїЅпїЅпїЅ"))
         {
             cmd.Type = "backward";
             var parts = line.Split(' ');
             cmd.Value = parts.Length > 1 ? int.Parse(parts[1]) : 1;
         }
-        else if (line.StartsWith("left") || line.StartsWith("влево"))
+        else if (line.StartsWith("left") || line.StartsWith("пїЅпїЅпїЅпїЅпїЅ"))
         {
             cmd.Type = "left";
             var parts = line.Split(' ');
             cmd.Value = parts.Length > 1 ? int.Parse(parts[1]) : 1;
         }
-        else if (line.StartsWith("right") || line.StartsWith("вправо"))
+        else if (line.StartsWith("right") || line.StartsWith("пїЅпїЅпїЅпїЅпїЅпїЅ"))
         {
             cmd.Type = "right";
             var parts = line.Split(' ');
@@ -433,55 +433,62 @@ public class LevelInterpreter : MonoBehaviour
     public class CustomCommand
     {
         public string Type; // "forward", "backward", "right", "left", "repeat", "endrepeat", "if", "endif"
-        public int Value;    // количество шагов/градусов или число повторений
+        public int Value;    // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ/пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
         public int LineNumber;
         public string RawText;
     }
 
     /// <summary>
-    /// Все, что выше писалось исключительно для UI и того чтобы отладить его работу.
-    /// после переключения на предусмотренный интерпретатором парсер стоит закомитить или удалить эти части кода.
+    /// пїЅпїЅпїЅ, пїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ UI пїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ.
+    /// пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ.
     /// </summary>
     /// <returns></returns>
 
-    // ==================== ОРИГИНАЛЬНЫЙ ИНТЕРПРЕТАТОР (BotkaInterpreter) ====================
+    // ==================== пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ (BotkaInterpreter) ====================
 
     private IEnumerator ExecuteProgram()
     {
-        Debug.Log("ExecuteProgram: начал выполнение");
+        Debug.Log("ExecuteProgram: пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ");
         int step = 0;
         while (!interpreter.IsProgramEnded && isRunning)
         {
             BotAction action = interpreter.Next();
             step++;
             Debug.Log($"Step {step}: {action.Type} (magnitude {action.Magnitude}) line {interpreter.CurrentLineNumber}");
-            currentLineText.text = $"Строка: {interpreter.CurrentLineNumber}";
+            currentLineText.text = $"пїЅпїЅпїЅпїЅпїЅпїЅ: {interpreter.CurrentLineNumber}";
 
-            bool success = ExecuteAction(action);
-            if (!success)
+            if (action.Type == ActionType.ParseError)
             {
-                errorText.text = $"<color=red>Ошибка: невозможно выполнить команду {action.Type} (шаг {step}). Нажмите 'Reset' чтобы пройти уровень заново.</color>";
+                errorText.text = $"<color=red>пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ: {action.Description}\nпїЅпїЅпїЅпїЅпїЅпїЅпїЅ 'Reset' пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ.</color>";
                 StopProgram();
                 yield break;
             }
 
-            // Ждём, пока робот завершит команду (анимацию)
+            bool success = ExecuteAction(action);
+            if (!success)
+            {
+                errorText.text = $"<color=red>пїЅпїЅпїЅпїЅпїЅпїЅ: пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ {action.Type} (пїЅпїЅпїЅ {step}). пїЅпїЅпїЅпїЅпїЅпїЅпїЅ 'Reset' пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ.</color>";
+                StopProgram();
+                yield break;
+            }
+
+            // пїЅпїЅпїЅ, пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ (пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ)
             yield return new WaitUntil(() => !robot.IsMoving);
             if (lastActionResult == MoveResult.BlockedByWall)
             {
-                errorText.text = "<color=red>Ошибка: робот упёрся в стену. Нажмите 'Reset', чтобы попробовать пройти уровень снова.</color>";
+                errorText.text = "<color=red>пїЅпїЅпїЅпїЅпїЅпїЅ: пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅ. пїЅпїЅпїЅпїЅпїЅпїЅпїЅ 'Reset', пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ.</color>";
                 StopProgram();
                 yield break;
             }
             else if (lastActionResult == MoveResult.BlockedByObject)
             {
-                errorText.text = "<color=red>Ошибка: робот столкнулся с препятствием. Нажмите 'Reset', чтобы попробовать пройти уровень снова.</color>";
+                errorText.text = "<color=red>пїЅпїЅпїЅпїЅпїЅпїЅ: пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ. пїЅпїЅпїЅпїЅпїЅпїЅпїЅ 'Reset', пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ.</color>";
                 StopProgram();
                 yield break;
             }
-            // Для Finished обработается позже
+            // пїЅпїЅпїЅ Finished пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ
 
-            // Небольшая задержка для читаемости
+            // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
             yield return new WaitForSeconds(0.2f);
 
             UpdateStatsUI();
@@ -489,18 +496,18 @@ public class LevelInterpreter : MonoBehaviour
 
         if (interpreter.IsProgramEnded)
         {
-            currentLineText.text = "Программа завершена";
+            currentLineText.text = "пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ";
             if (robot.CoinsCollected >= totalCoins || CheckFinishTile())
             {
                 CompleteLevelSuccess();
             }
             else
             {
-                errorText.text = "<color=orange>Программа завершена, но цель не достигнута! Нажмите 'Reset', чтобы попробовать пройти уровень снова.";
+                errorText.text = "<color=orange>пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ, пїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ! пїЅпїЅпїЅпїЅпїЅпїЅпїЅ 'Reset', пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ.";
             }
         }
         isRunning = false;
-        Debug.Log("ExecuteProgram: завершён");
+        Debug.Log("ExecuteProgram: пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ");
     }
 
     private bool ExecuteAction(BotAction action)
@@ -521,7 +528,7 @@ public class LevelInterpreter : MonoBehaviour
 
             case ActionType.Right:
                 if (action.Magnitude > 0)
-                    robot.TurnRight(action.Magnitude / 90); // magnitude в градусах
+                    robot.TurnRight(action.Magnitude / 90); // magnitude пїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ
                 return true;
 
             case ActionType.Left:
@@ -537,5 +544,5 @@ public class LevelInterpreter : MonoBehaviour
                 return false;
         }
     }
-    // Переменные interpreter, sensorProvider уже объявлены в полях
+    // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ interpreter, sensorProvider пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅ пїЅпїЅпїЅпїЅпїЅ
 }

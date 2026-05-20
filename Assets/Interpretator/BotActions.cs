@@ -1,8 +1,5 @@
 namespace Plunt.Interpreter.Actions
 {
-    /// <summary>
-    /// Represents the type of action the bot can perform.
-    /// </summary>
     public enum ActionType
     {
         None,
@@ -11,20 +8,20 @@ namespace Plunt.Interpreter.Actions
         Right,
         Left,
         EndProgram,
-        // Управление потоком
-        IfCondition,
+        ParseError,      // parse/validation error — Description contains the message
+        IfCondition,     // check condition; jump to TargetIndex if false
+        Jump,            // unconditional jump to TargetIndex
+        LoopStart,       // for-loop start; RepeatCount = iterations
+        LoopEnd,         // for-loop end; jumps back to body or exits
+        WhileLoopStart,  // while-loop start; pre-checks condition; jumps to TargetIndex when false
+        LoopEndWhile,    // while-loop end; re-checks condition; jumps back to body or exits
+        // Legacy markers kept for backward-compatibility (treated as no-ops)
         IfEnd,
         IfElse,
         IfElseIf,
-        IfElseEnd,
-        LoopStart,
-        LoopEnd,
-        LoopEndWhile
+        IfElseEnd
     }
 
-    /// <summary>
-    /// Represents an action to be executed by the bot.
-    /// </summary>
     public class BotAction
     {
         public ActionType Type { get; }
@@ -32,14 +29,14 @@ namespace Plunt.Interpreter.Actions
         public string? Description { get; }
         public int SourceLineNumber { get; }
         public int SourceColumn { get; }
-        
-        // Дополнительные поля для условий и циклов
-        public int TargetIndex { get; }  // Целевой индекс для переходов
-        public string? ConditionInstance { get; }  // Тип условия (coin, obj, space)
-        public bool IsNegated { get; }  // Отрицание условия
-        public int RepeatCount { get; }  // Количество повторений для циклов
 
-        public BotAction(ActionType type, int magnitude = 0, string? description = null, 
+        // Mutable so parsers can backpatch jump targets after emitting placeholder actions.
+        public int TargetIndex { get; set; }
+        public string? ConditionInstance { get; }
+        public bool IsNegated { get; }
+        public int RepeatCount { get; }
+
+        public BotAction(ActionType type, int magnitude = 0, string? description = null,
                         int sourceLineNumber = -1, int sourceColumn = -1,
                         int targetIndex = -1, string? conditionInstance = null,
                         bool isNegated = false, int repeatCount = 0)
@@ -73,13 +70,42 @@ namespace Plunt.Interpreter.Actions
         public static BotAction EndProgram(int lineNumber = -1, int column = -1) =>
             new BotAction(ActionType.EndProgram, 0, "Program ended", lineNumber, column);
 
-        // Условия if
+        public static BotAction ParseError(string message, int lineNumber = -1, int column = -1) =>
+            new BotAction(ActionType.ParseError, 0, message, lineNumber, column);
+
+        // IfCondition: TargetIndex = action index to jump to when condition is FALSE.
         public static BotAction IfCondition(string instanceType, bool isNegated, int targetIndex,
             int lineNumber = -1, int column = -1) =>
-            new BotAction(ActionType.IfCondition, 0, 
-                $"Check if {(isNegated ? "not " : "")}{instanceType}", 
+            new BotAction(ActionType.IfCondition, 0,
+                $"Check if {(isNegated ? "not " : "")}{instanceType}",
                 lineNumber, column, targetIndex, instanceType, isNegated);
 
+        // Jump: unconditional jump to TargetIndex.
+        public static BotAction Jump(int targetIndex, int lineNumber = -1, int column = -1) =>
+            new BotAction(ActionType.Jump, 0, "Jump", lineNumber, column, targetIndex);
+
+        // WhileLoopStart: TargetIndex = first action AFTER the loop (jumped to when condition is false).
+        public static BotAction WhileLoopStart(string instanceType, bool isNegated, int targetIndex,
+            int lineNumber = -1, int column = -1) =>
+            new BotAction(ActionType.WhileLoopStart, 0,
+                $"While start (check: {(isNegated ? "not " : "")}{instanceType})",
+                lineNumber, column, targetIndex, instanceType, isNegated);
+
+        public static BotAction LoopStart(int repeatCount, int lineNumber = -1, int column = -1) =>
+            new BotAction(ActionType.LoopStart, repeatCount,
+                $"Loop start ({repeatCount} times)", lineNumber, column, repeatCount: repeatCount);
+
+        public static BotAction LoopEnd(int targetIndex, int repeatCount, int lineNumber = -1, int column = -1) =>
+            new BotAction(ActionType.LoopEnd, repeatCount,
+                $"Loop end (repeat {repeatCount} times)", lineNumber, column, targetIndex, repeatCount: repeatCount);
+
+        public static BotAction LoopEndWhile(int targetIndex, string instanceType, bool isNegated,
+            int lineNumber = -1, int column = -1) =>
+            new BotAction(ActionType.LoopEndWhile, 0,
+                $"While end (check: {(isNegated ? "not " : "")}{instanceType})",
+                lineNumber, column, targetIndex, instanceType, isNegated);
+
+        // Legacy factory methods kept for backward-compatibility.
         public static BotAction IfEnd(int targetIndex, int lineNumber = -1, int column = -1) =>
             new BotAction(ActionType.IfEnd, 0, "End of if block", lineNumber, column, targetIndex);
 
@@ -92,28 +118,9 @@ namespace Plunt.Interpreter.Actions
         public static BotAction IfElseEnd(int targetIndex, int lineNumber = -1, int column = -1) =>
             new BotAction(ActionType.IfElseEnd, 0, "End of if-else block", lineNumber, column, targetIndex);
 
-        // Циклы for
-        public static BotAction LoopStart(int repeatCount, int lineNumber = -1, int column = -1) =>
-            new BotAction(ActionType.LoopStart, repeatCount, 
-                $"Loop start ({repeatCount} times)", lineNumber, column, repeatCount: repeatCount);
-
-        public static BotAction LoopEnd(int targetIndex, int repeatCount, int lineNumber = -1, int column = -1) =>
-            new BotAction(ActionType.LoopEnd, repeatCount, 
-                $"Loop end (repeat {repeatCount} times)", lineNumber, column, targetIndex, repeatCount: repeatCount);
-
-        // Циклы while
-        public static BotAction LoopEndWhile(int targetIndex, string instanceType, bool isNegated,
-            int lineNumber = -1, int column = -1) =>
-            new BotAction(ActionType.LoopEndWhile, 0,
-                $"While loop end (check: {(isNegated ? "not " : "")}{instanceType})", 
-                lineNumber, column, targetIndex, instanceType, isNegated);
-
         public override string ToString() => Description ?? Type.ToString();
     }
 
-    /// <summary>
-    /// Result of executing a bot action.
-    /// </summary>
     public class ActionResult
     {
         public bool Success { get; }

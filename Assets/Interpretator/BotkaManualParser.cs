@@ -6,468 +6,503 @@ using Plunt.Interpreter.Actions;
 namespace Plunt.Interpreter.Core
 {
     /// <summary>
-    /// Ручной парсер языка Botka с поддержкой условий и циклов.
-    /// Поддерживает русские и английские ключевые слова, директивы @start/@end и @начало/@конец.
+    /// Fallback line-by-line parser for the Botka language.
+    /// Supports all grammar constructs: if/else-if/else, while, for, action statements,
+    /// bilingual keywords, comments, and produces ParseError actions for invalid code.
     /// </summary>
     public class BotkaManualParser
     {
         private readonly List<BotAction> _actions = new List<BotAction>();
-        private string[] _lines;
+        private string[] _lines = Array.Empty<string>();
         private int _currentLine;
         private bool _programEnded;
-        private readonly Stack<LoopCondition> _loopStack = new Stack<LoopCondition>();
+        private readonly Stack<BlockContext> _blockStack = new Stack<BlockContext>();
 
-        private class LoopCondition
+        public bool HasErrors { get; private set; }
+        public string Error { get; private set; } = string.Empty;
+
+        // Tracks a pending open block (if / else / for / while).
+        private class BlockContext
         {
-            public int StartIndex { get; set; }
+            // Index in _actions of the IfCondition or WhileLoopStart or LoopStart action.
+            public int ActionIndex { get; set; }
+            // For else/else-if chains: all Jump actions that need to be patched to the final end.
+            public List<int> PendingJumps { get; set; } = new List<int>();
+            public string Kind { get; set; } = ""; // "if" | "else" | "for" | "while"
             public int RepeatCount { get; set; }
-            public int CurrentIteration { get; set; }
-            public string ConditionType { get; set; } // "for", "while", "if"
-            public string ConditionInstance { get; set; } // "coin", "obj", "space"
+            public string ConditionInstance { get; set; } = "";
             public bool IsNegated { get; set; }
         }
 
         public List<BotAction> Parse(string sourceCode)
         {
             _actions.Clear();
+            HasErrors = false;
+            Error = string.Empty;
             _programEnded = false;
-            _lines = SplitLines(sourceCode);
+            _lines = sourceCode.Split(new[] { "\r\n", "\n", "\r" }, StringSplitOptions.None);
             _currentLine = 0;
+
+            bool inBlockComment = false;
 
             while (_currentLine < _lines.Length && !_programEnded)
             {
-                string line = _lines[_currentLine].Trim();
-                int lineNum = _currentLine + 1;
+                string rawLine = _lines[_currentLine];
+                int lineNum = _currentLine + 1; // 1-based for error messages
                 _currentLine++;
 
-                // Пропускаем пустые строки и комментарии
-                if (string.IsNullOrEmpty(line) || line.StartsWith("//"))
-                    continue;
+                string line = rawLine.Trim();
 
-                // Удаляем точку с запятой в конце
+                // ---- Multi-line block comment handling ----
+                if (inBlockComment)
+                {
+                    int endIdx = line.IndexOf("*/");
+                    if (endIdx >= 0)
+                    {
+                        inBlockComment = false;
+                        line = line.Substring(endIdx + 2).Trim();
+                        if (string.IsNullOrEmpty(line)) continue;
+                    }
+                    else
+                    {
+                        continue;
+                    }
+                }
+
+                // Remove inline block comment (same line: /* ... */)
+                while (line.Contains("/*"))
+                {
+                    int bStart = line.IndexOf("/*");
+                    int bEnd = line.IndexOf("*/", bStart + 2);
+                    if (bEnd >= 0)
+                        line = (line.Substring(0, bStart) + line.Substring(bEnd + 2)).Trim();
+                    else
+                    {
+                        inBlockComment = true;
+                        line = line.Substring(0, bStart).Trim();
+                        break;
+                    }
+                }
+
+                // Remove single-line comment
+                int slComment = line.IndexOf("//");
+                if (slComment >= 0)
+                    line = line.Substring(0, slComment).Trim();
+
+                if (string.IsNullOrEmpty(line)) continue;
+
+                // Strip trailing semicolon (empty statement ';' is a no-op)
+                if (line == ";") continue;
                 if (line.EndsWith(";"))
                     line = line.Substring(0, line.Length - 1).Trim();
 
-                // Обработка директив
+                if (string.IsNullOrEmpty(line)) continue;
+
+                // ---- Directives ----
                 if (line.StartsWith("@"))
                 {
-                    ProcessDirective(line);
+                    string dir = line.ToLower();
+                    if (dir == "@end" || dir == "@конец")
+                        _programEnded = true;
+                    // @start / @начало are silently skipped
                     continue;
                 }
 
-                // Обработка if-условий
-                if (IsElseIfStatement(line))
+                // ---- Closing brace (may be followed by else/else-if on same line) ----
+                if (line.StartsWith("}"))
                 {
-                    ProcessElseIfStatement(line, lineNum);
+                    string afterBrace = line.Substring(1).Trim();
+                    string afterLower = afterBrace.ToLower();
+
+                    if (IsElseIf(afterLower))
+                    {
+                        // "} else if(cond) {" — ProcessElseIf handles closing the previous block.
+                        ProcessElseIf(afterBrace, afterLower, lineNum);
+                    }
+                    else if (IsElse(afterLower))
+                    {
+                        // "} else {" — ProcessElse handles closing the previous block.
+                        ProcessElse(lineNum);
+                    }
+                    else
+                    {
+                        ProcessBlockEnd(lineNum);
+                    }
                     continue;
                 }
 
-                // Обработка else
-                if (IsElseStatement(line))
+                string lineLower = line.ToLower();
+
+                // ---- else if ----
+                if (IsElseIf(lineLower))
                 {
-                    ProcessElseStatement(lineNum);
+                    ProcessElseIf(line, lineLower, lineNum);
                     continue;
                 }
 
-                // Обработка if-условий
-                if (IsIfStatement(line))
+                // ---- else ----
+                if (IsElse(lineLower))
                 {
-                    ProcessIfStatement(line, lineNum);
+                    ProcessElse(lineNum);
                     continue;
                 }
 
-                // Обработка циклов for (число { ... })
-                if (IsForStatementStart(line))
+                // ---- if ----
+                if (IsIf(lineLower))
                 {
-                    ProcessForStatement(line, lineNum);
+                    ProcessIf(line, lineLower, lineNum);
                     continue;
                 }
 
-                // Обработка циклов while
-                if (IsWhileStatementStart(line))
+                // ---- while ----
+                if (IsWhile(lineLower))
                 {
-                    ProcessWhileStatement(line, lineNum);
+                    ProcessWhile(line, lineLower, lineNum);
                     continue;
                 }
 
-                // Обработка конца блока (закрытая скобка)
-                if (IsBlockEnd(line))
+                // ---- for ----
+                if (IsFor(lineLower))
                 {
-                    ProcessBlockEnd(lineNum);
+                    ProcessFor(line, lineNum);
                     continue;
                 }
 
-                // Обработка команд
+                // ---- action command ----
                 ProcessCommand(line, lineNum);
+            }
+
+            // Unclosed blocks are errors.
+            while (_blockStack.Count > 0)
+            {
+                var ctx = _blockStack.Pop();
+                AddError($"Unclosed '{ctx.Kind}' block — missing closing '}}'", 0);
             }
 
             return _actions;
         }
 
-        private string[] SplitLines(string sourceCode)
+        // ==================== Recognizers ====================
+
+        private static bool IsIf(string lower) =>
+            lower.StartsWith("if(") || lower.StartsWith("if (") ||
+            lower.StartsWith("если(") || lower.StartsWith("если (");
+
+        private static bool IsElseIf(string lower) =>
+            lower.StartsWith("else if(") || lower.StartsWith("else if (") ||
+            lower.StartsWith("иначе если(") || lower.StartsWith("иначе если (");
+
+        private static bool IsElse(string lower) =>
+            lower == "else" || lower == "else {" ||
+            lower == "иначе" || lower == "иначе {";
+
+        private static bool IsWhile(string lower) =>
+            lower.StartsWith("while(") || lower.StartsWith("while (") ||
+            lower.StartsWith("пока(") || lower.StartsWith("пока (");
+
+        private static bool IsFor(string lower) =>
+            Regex.IsMatch(lower, @"^(for|для)\s*\(\s*[+\-]?\d") ||
+            Regex.IsMatch(lower, @"^\d+\s*\{");
+
+        // ==================== Processors ====================
+
+        private void ProcessIf(string line, string lineLower, int lineNum)
         {
-            // Разбиваем на строки, сохраняя пустые для корректных номеров строк
-            return sourceCode.Split(new[] { "\r\n", "\n", "\r" }, StringSplitOptions.None);
-        }
-
-        private void ProcessDirective(string line)
-        {
-            string directive = line.ToLower();
-
-            if (directive == "@start" || directive == "@начало")
+            if (!TryParseCondition(lineLower, @"(if|если)\s*", out string instance, out bool negated))
             {
-                // Просто пропускаем
-            }
-            else if (directive == "@end" || directive == "@конец")
-            {
-                _programEnded = true;
-            }
-        }
-
-        private bool IsIfStatement(string line)
-        {
-            string trimmed = line.ToLower().Trim();
-            return trimmed.StartsWith("если (") || 
-                   trimmed.StartsWith("if (") ||
-                   trimmed.StartsWith("если({") ||
-                   trimmed.StartsWith("if({") ||
-                   trimmed.StartsWith("else if (") ||
-                   trimmed.StartsWith("иначе если (") ||
-                   trimmed.StartsWith("else if({") ||
-                   trimmed.StartsWith("иначе если({");
-        }
-
-        private bool IsElseIfStatement(string line)
-        {
-            string trimmed = line.ToLower().Trim();
-            return trimmed.StartsWith("else if (") || 
-                   trimmed.StartsWith("иначе если (") ||
-                   trimmed.StartsWith("else if({") ||
-                   trimmed.StartsWith("иначе если({");
-        }
-
-        private bool IsElseStatement(string line)
-        {
-            string trimmed = line.ToLower().Trim();
-            return trimmed == "else" || trimmed == "иначе" || trimmed == "else {" || trimmed == "иначе {";
-        }
-
-        private bool IsForStatementStart(string line)
-        {
-            string trimmed = line.Trim();
-            
-            // Проверяем формат: число { (старый синтаксис)
-            if (Regex.IsMatch(trimmed, @"^(\d+)\s*\{"))
-                return true;
-            
-            // Проверяем формат: for(N times) { или для(N раз) {
-            if (Regex.IsMatch(trimmed.ToLower(), @"^(for|для)\s*\(\s*\d+\s*(times|раз)\s*\)\s*\{"))
-                return true;
-            
-            return false;
-        }
-
-        private bool IsWhileStatementStart(string line)
-        {
-            string trimmed = line.ToLower().Trim();
-            // Поддерживаем оба формата: пока (монета) и пока({} монета)
-            return trimmed.StartsWith("пока (") || 
-                   trimmed.StartsWith("while (") ||
-                   trimmed.StartsWith("пока({") ||
-                   trimmed.StartsWith("while({");
-        }
-
-        private bool IsBlockEnd(string line)
-        {
-            return line.Trim() == "}" || line.Trim() == "}";
-        }
-
-        private void ProcessIfStatement(string line, int lineNumber)
-        {
-            string lowerLine = line.ToLower();
-            bool isNegated = false;
-            string instanceType = "";
-
-            // Парсим условие с модификаторами: если({} монета), если({not} coin), если (монета)
-            Match match = Regex.Match(lowerLine, @"(если|if)\s*\(\s*\{\s*(not|не)?\s*\}\s*(монета|coin|объект|obj|пусто|space)\s*\)");
-            
-            if (match.Success)
-            {
-                isNegated = match.Groups[2].Success;
-                instanceType = match.Groups[3].Value;
-            }
-            else
-            {
-                // Парсим старое условие: если (монета) или if (coin)
-                match = Regex.Match(lowerLine, @"(если|if)\s*\(\s*(не\s+|not\s+)?(монета|coin|объект|obj|пусто|space)\s*\)");
-                if (!match.Success)
-                    return;
-
-                isNegated = match.Groups[2].Success;
-                instanceType = match.Groups[3].Value;
-            }
-
-            // Сохраняем текущий индекс действий
-            int startIndex = _actions.Count;
-
-            // Создаем метку для условия (будет заполнена позже)
-            var conditionAction = BotAction.IfCondition(
-                instanceType,
-                isNegated,
-                startIndex,
-                lineNumber - 1,
-                0
-            );
-            _actions.Add(conditionAction);
-
-            // Сохраняем контекст цикла для обработки блока
-            _loopStack.Push(new LoopCondition
-            {
-                StartIndex = startIndex,
-                ConditionType = "if",
-                ConditionInstance = instanceType,
-                IsNegated = isNegated
-            });
-        }
-
-        private void ProcessElseIfStatement(string line, int lineNumber)
-        {
-            string lowerLine = line.ToLower();
-            bool isNegated = false;
-            string instanceType = "";
-
-            // Парсим условие: else if({} монета), else if({not} coin) и т.д.
-            Match match = Regex.Match(lowerLine, @"(else if|иначе если)\s*\(\s*\{\s*(not|не)?\s*\}\s*(монета|coin|объект|obj|пусто|space)\s*\)");
-            
-            if (match.Success)
-            {
-                isNegated = match.Groups[2].Success;
-                instanceType = match.Groups[3].Value;
-            }
-            else
-            {
-                // Парсим старое условие: else if (монета)
-                match = Regex.Match(lowerLine, @"(else if|иначе если)\s*\(\s*(не\s+|not\s+)?(монета|coin|объект|obj|пусто|space)\s*\)");
-                if (!match.Success)
-                    return;
-
-                isNegated = match.Groups[2].Success;
-                instanceType = match.Groups[3].Value;
-            }
-
-            // Сначала закрываем предыдущий if блок
-            if (_loopStack.Count > 0 && _loopStack.Peek().ConditionType == "if")
-            {
-                var prevIf = _loopStack.Pop();
-                // Добавляем метку конца предыдущего if
-                _actions.Add(BotAction.IfEnd(prevIf.StartIndex, lineNumber - 1, 0));
-            }
-
-            // Сохраняем текущий индекс действий для нового условия
-            int startIndex = _actions.Count;
-
-            // Добавляем метку else_if
-            _actions.Add(BotAction.IfElseIf(startIndex, lineNumber - 1, 0));
-
-            // Добавляем новое условие
-            var conditionAction = BotAction.IfCondition(
-                instanceType,
-                isNegated,
-                startIndex,
-                lineNumber - 1,
-                0
-            );
-            _actions.Add(conditionAction);
-
-            _loopStack.Push(new LoopCondition
-            {
-                StartIndex = startIndex,
-                ConditionType = "if",
-                ConditionInstance = instanceType,
-                IsNegated = isNegated
-            });
-        }
-
-        private void ProcessElseStatement(int lineNumber)
-        {
-            // Закрываем предыдущий if или else-if блок
-            if (_loopStack.Count > 0 && _loopStack.Peek().ConditionType == "if")
-            {
-                var prevIf = _loopStack.Pop();
-                _actions.Add(BotAction.IfEnd(prevIf.StartIndex, lineNumber - 1, 0));
-            }
-
-            // Добавляем метку else
-            int startIndex = _actions.Count;
-            _actions.Add(BotAction.IfElse(startIndex, lineNumber - 1, 0));
-
-            // Пушим псевдо-контекст для else (чтобы корректно закрыть блок при })
-            _loopStack.Push(new LoopCondition
-            {
-                StartIndex = startIndex,
-                ConditionType = "else",
-                ConditionInstance = "",
-                IsNegated = false
-            });
-        }
-
-        private void ProcessForStatement(string line, int lineNumber)
-        {
-            string trimmed = line.Trim();
-            int count = 0;
-            
-            // Пробуем старый синтаксис: число {
-            Match match = Regex.Match(trimmed, @"^(\d+)\s*\{");
-            if (match.Success)
-            {
-                if (int.TryParse(match.Groups[1].Value, out count) && count > 0)
-                {
-                    // Старый синтаксис успешен
-                }
-                else
-                {
-                    return;
-                }
-            }
-            else
-            {
-                // Пробуем новый синтаксис: for(N times) { или для(N раз) {
-                match = Regex.Match(trimmed.ToLower(), @"^(for|для)\s*\(\s*(\d+)\s*(times|раз)\s*\)\s*\{");
-                if (!match.Success)
-                    return;
-                
-                if (!int.TryParse(match.Groups[2].Value, out count) || count <= 0)
-                    return;
-            }
-
-            int startIndex = _actions.Count;
-
-            // Добавляем метку начала цикла
-            _actions.Add(BotAction.LoopStart(count, lineNumber - 1, 0));
-
-            _loopStack.Push(new LoopCondition
-            {
-                StartIndex = startIndex,
-                RepeatCount = count,
-                CurrentIteration = 0,
-                ConditionType = "for"
-            });
-        }
-
-        private void ProcessWhileStatement(string line, int lineNumber)
-        {
-            string lowerLine = line.ToLower();
-            bool isNegated = false;
-            string instanceType = "";
-
-            // Парсим условие с модификаторами: пока({} монета), пока({not} coin), пока({не} монета)
-            Match match = Regex.Match(lowerLine, @"(пока|while)\s*\(\s*\{\s*(not|не)?\s*\}\s*(монета|coin|объект|obj|пусто|space)\s*\)");
-            
-            if (match.Success)
-            {
-                isNegated = match.Groups[2].Success;
-                instanceType = match.Groups[3].Value;
-            }
-            else
-            {
-                // Парсим старое условие: пока (монета) или while (coin)
-                match = Regex.Match(lowerLine, @"(пока|while)\s*\(\s*(не\s+|not\s+)?(монета|coin|объект|obj|пусто|space)\s*\)");
-                if (!match.Success)
-                    return;
-
-                isNegated = match.Groups[2].Success;
-                instanceType = match.Groups[3].Value;
-            }
-
-            int startIndex = _actions.Count;
-
-            // Добавляем метку начала цикла while
-            _actions.Add(BotAction.LoopStart(0, lineNumber - 1, 0));
-
-            _loopStack.Push(new LoopCondition
-            {
-                StartIndex = startIndex,
-                ConditionType = "while",
-                ConditionInstance = instanceType,
-                IsNegated = isNegated
-            });
-        }
-
-        private void ProcessBlockEnd(int lineNumber)
-        {
-            if (_loopStack.Count == 0)
+                AddError($"Invalid if-condition syntax on line {lineNum}: '{line}'", lineNum);
                 return;
+            }
 
-            var loopContext = _loopStack.Pop();
+            int condIdx = _actions.Count;
+            _actions.Add(BotAction.IfCondition(instance, negated, -1, lineNum - 1, 0));
 
-            int endIndex = _actions.Count;
+            _blockStack.Push(new BlockContext
+            {
+                ActionIndex = condIdx,
+                Kind = "if",
+                ConditionInstance = instance,
+                IsNegated = negated
+            });
+        }
 
-            switch (loopContext.ConditionType)
+        private void ProcessElseIf(string line, string lineLower, int lineNum)
+        {
+            if (_blockStack.Count == 0 || _blockStack.Peek().Kind != "if")
+            {
+                AddError($"'else if' without matching 'if' on line {lineNum}", lineNum);
+                return;
+            }
+
+            if (!TryParseCondition(lineLower, @"(else if|иначе если)\s*", out string instance, out bool negated))
+            {
+                AddError($"Invalid else-if condition on line {lineNum}: '{line}'", lineNum);
+                return;
+            }
+
+            var prev = _blockStack.Pop();
+
+            // Jump that skips this else-if (and everything after) after executing the previous block.
+            int jumpIdx = _actions.Count;
+            _actions.Add(BotAction.Jump(-1, lineNum - 1, 0));
+
+            // Previous IfCondition's false-jump goes to start of this else-if condition.
+            _actions[prev.ActionIndex].TargetIndex = _actions.Count;
+
+            // Inherit all pending jumps from chain so far.
+            var pendingJumps = new List<int>(prev.PendingJumps) { jumpIdx };
+
+            int condIdx = _actions.Count;
+            _actions.Add(BotAction.IfCondition(instance, negated, -1, lineNum - 1, 0));
+
+            _blockStack.Push(new BlockContext
+            {
+                ActionIndex = condIdx,
+                Kind = "if",
+                PendingJumps = pendingJumps,
+                ConditionInstance = instance,
+                IsNegated = negated
+            });
+        }
+
+        private void ProcessElse(int lineNum)
+        {
+            if (_blockStack.Count == 0 || _blockStack.Peek().Kind != "if")
+            {
+                AddError($"'else' without matching 'if' on line {lineNum}", lineNum);
+                return;
+            }
+
+            var prev = _blockStack.Pop();
+
+            // Jump that skips else block after executing the if/else-if block.
+            int jumpIdx = _actions.Count;
+            _actions.Add(BotAction.Jump(-1, lineNum - 1, 0));
+
+            // Previous IfCondition's false-jump goes to first action of else block.
+            _actions[prev.ActionIndex].TargetIndex = _actions.Count;
+
+            var pendingJumps = new List<int>(prev.PendingJumps) { jumpIdx };
+
+            _blockStack.Push(new BlockContext
+            {
+                ActionIndex = -1,
+                Kind = "else",
+                PendingJumps = pendingJumps
+            });
+        }
+
+        private void ProcessWhile(string line, string lineLower, int lineNum)
+        {
+            if (!TryParseCondition(lineLower, @"(while|пока)\s*", out string instance, out bool negated))
+            {
+                AddError($"Invalid while-condition on line {lineNum}: '{line}'", lineNum);
+                return;
+            }
+
+            int startIdx = _actions.Count;
+            _actions.Add(BotAction.WhileLoopStart(instance, negated, -1, lineNum - 1, 0));
+
+            _blockStack.Push(new BlockContext
+            {
+                ActionIndex = startIdx,
+                Kind = "while",
+                ConditionInstance = instance,
+                IsNegated = negated
+            });
+        }
+
+        private void ProcessFor(string line, int lineNum)
+        {
+            int count = 0;
+            bool parsed = false;
+
+            // New syntax: for(N times) { or для(N раз) {
+            var m = Regex.Match(line, @"^(for|для)\s*\(\s*([+\-]?\d+)\s*(times|раз)\s*\)", RegexOptions.IgnoreCase);
+            if (m.Success && int.TryParse(m.Groups[2].Value, out count))
+                parsed = true;
+
+            // Legacy syntax: N {
+            if (!parsed)
+            {
+                var m2 = Regex.Match(line, @"^(\d+)\s*\{");
+                if (m2.Success && int.TryParse(m2.Groups[1].Value, out count))
+                    parsed = true;
+            }
+
+            if (!parsed)
+            {
+                AddError($"Cannot parse for-loop count on line {lineNum}: '{line}'", lineNum);
+                return;
+            }
+
+            if (count <= 0)
+            {
+                AddError($"for loop requires a positive count (got {count}) on line {lineNum}", lineNum);
+                return;
+            }
+
+            int startIdx = _actions.Count;
+            _actions.Add(BotAction.LoopStart(count, lineNum - 1, 0));
+
+            _blockStack.Push(new BlockContext
+            {
+                ActionIndex = startIdx,
+                Kind = "for",
+                RepeatCount = count
+            });
+        }
+
+        private void ProcessBlockEnd(int lineNum)
+        {
+            if (_blockStack.Count == 0)
+            {
+                AddError($"Unexpected '}}' on line {lineNum} — no matching opening statement", lineNum);
+                return;
+            }
+
+            var ctx = _blockStack.Pop();
+
+            switch (ctx.Kind)
             {
                 case "if":
-                    // Добавляем метку конца if
-                    _actions.Add(BotAction.IfEnd(loopContext.StartIndex, lineNumber - 1, 0));
+                    // if block closed (no else follows) — patch IfCondition and all accumulated
+                    // Jump actions from the else-if chain to jump past this point.
+                    _actions[ctx.ActionIndex].TargetIndex = _actions.Count;
+                    foreach (int jIdx in ctx.PendingJumps)
+                        _actions[jIdx].TargetIndex = _actions.Count;
                     break;
 
                 case "else":
-                    // Закрываем else блок, добавляем финальный IfEnd для всей конструкции if-else-if-else
-                    // Находим соответствующий if в стеке и обновляем его
-                    _actions.Add(BotAction.IfElseEnd(loopContext.StartIndex, lineNumber - 1, 0));
+                    // else block closed — patch all pending Jumps to jump here.
+                    foreach (int jIdx in ctx.PendingJumps)
+                        _actions[jIdx].TargetIndex = _actions.Count;
                     break;
 
                 case "for":
-                    // Добавляем метку конца цикла for с информацией о повторении
-                    _actions.Add(BotAction.LoopEnd(loopContext.StartIndex, loopContext.RepeatCount, lineNumber - 1, 0));
+                    _actions.Add(BotAction.LoopEnd(ctx.ActionIndex, ctx.RepeatCount, lineNum - 1, 0));
                     break;
 
                 case "while":
-                    // Добавляем метку конца цикла while
-                    _actions.Add(BotAction.LoopEndWhile(loopContext.StartIndex, loopContext.ConditionInstance, loopContext.IsNegated, lineNumber - 1, 0));
+                    _actions.Add(BotAction.LoopEndWhile(ctx.ActionIndex, ctx.ConditionInstance, ctx.IsNegated, lineNum - 1, 0));
+                    // WhileLoopStart skip-target = first action after LoopEndWhile.
+                    _actions[ctx.ActionIndex].TargetIndex = _actions.Count;
                     break;
             }
         }
 
-        private void ProcessCommand(string line, int lineNumber)
+        private void ProcessCommand(string line, int lineNum)
         {
-            string[] parts = line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 0)
-                return;
+            string[] parts = line.Split(new[] { ' ', '\t' }, 2, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0) return;
 
             string command = parts[0].ToLower();
+
+            // Parse optional number argument.
+            bool hasNumber = parts.Length > 1;
             int magnitude = 0;
 
-            if (parts.Length > 1 && int.TryParse(parts[1], out int parsedValue))
+            if (hasNumber)
             {
-                magnitude = parsedValue;
+                string numStr = parts[1].Trim();
+
+                if (!int.TryParse(numStr, out magnitude))
+                {
+                    // Decimal or out-of-range integer?
+                    if (Regex.IsMatch(numStr, @"^[+\-]?[\d.]+$"))
+                    {
+                        AddError($"Invalid number '{numStr}' on line {lineNum}. Only integers in [-2147483648..2147483647] are supported.", lineNum);
+                        return;
+                    }
+                    // Not numeric at all — treat as if no argument was given.
+                    hasNumber = false;
+                }
+                else if (numStr == "-0" || numStr == "+0")
+                {
+                    AddError($"Invalid number '{numStr}' on line {lineNum}.", lineNum);
+                    return;
+                }
             }
 
             switch (command)
             {
-                case "вперед" or "forward":
-                    int steps = parts.Length > 1 ? magnitude : 1;
+                case "вперед":
+                case "forward":
+                {
+                    int steps = hasNumber ? magnitude : 1;
+                    // forward 0 is a documented no-op; don't add an action.
                     if (steps > 0)
-                        _actions.Add(BotAction.Forward(steps, lineNumber - 1, 0));
+                        _actions.Add(BotAction.Forward(steps, lineNum - 1, 0));
+                    break;
+                }
+
+                case "назад":
+                case "backwards":
+                case "backward":
+                {
+                    int steps = hasNumber ? magnitude : 1;
+                    if (steps > 0)
+                        _actions.Add(BotAction.Backwards(steps, lineNum - 1, 0));
+                    break;
+                }
+
+                case "вправо":
+                case "right":
+                    // Default: 90 degrees. Zero/negative emitted so the game handles it.
+                    _actions.Add(BotAction.Right(hasNumber ? magnitude : 90, lineNum - 1, 0));
                     break;
 
-                case "назад" or "backward" or "backwards":
-                    int backSteps = parts.Length > 1 ? magnitude : 1;
-                    if (backSteps > 0)
-                        _actions.Add(BotAction.Backwards(backSteps, lineNumber - 1, 0));
+                case "влево":
+                case "left":
+                    _actions.Add(BotAction.Left(hasNumber ? magnitude : 90, lineNum - 1, 0));
                     break;
 
-                case "вправо" or "right":
-                    int rightDegrees = parts.Length > 1 ? magnitude : 90;
-                    _actions.Add(BotAction.Right(rightDegrees, lineNumber - 1, 0));
-                    break;
-
-                case "влево" or "left":
-                    int leftDegrees = parts.Length > 1 ? magnitude : 90;
-                    _actions.Add(BotAction.Left(leftDegrees, lineNumber - 1, 0));
+                default:
+                    // Unknown keyword — silently skip.
                     break;
             }
         }
 
-        public bool HasErrors { get; private set; }
-        public string Error { get; private set; }
+        // ==================== Helpers ====================
+
+        /// <summary>
+        /// Parses a condition like ({} coin), ({not} coin), ({не} монета) from lineLower.
+        /// keywordPattern should match the leading keyword, e.g. @"(if|если)\s*"
+        /// </summary>
+        private static bool TryParseCondition(string lineLower, string keywordPattern,
+            out string instance, out bool negated)
+        {
+            instance = "";
+            negated = false;
+
+            // New syntax: keyword({[not|не]} instance)
+            var m = Regex.Match(lineLower,
+                keywordPattern + @"\(\s*\{\s*(not|не)?\s*\}\s*(монета|coin|объект|obj|пусто|space)\s*\)");
+            if (m.Success)
+            {
+                negated = m.Groups[1].Success && !string.IsNullOrEmpty(m.Groups[1].Value);
+                instance = m.Groups[2].Value;
+                return true;
+            }
+
+            // Legacy syntax: keyword([not|не] instance)
+            var m2 = Regex.Match(lineLower,
+                keywordPattern + @"\(\s*(не\s+|not\s+)?(монета|coin|объект|obj|пусто|space)\s*\)");
+            if (m2.Success)
+            {
+                negated = m2.Groups[1].Success && !string.IsNullOrEmpty(m2.Groups[1].Value);
+                instance = m2.Groups[2].Value;
+                return true;
+            }
+
+            return false;
+        }
+
+        private void AddError(string message, int lineNum)
+        {
+            HasErrors = true;
+            if (string.IsNullOrEmpty(Error)) Error = message;
+            _actions.Add(BotAction.ParseError(message, lineNum > 0 ? lineNum - 1 : 0, 0));
+        }
     }
 }
