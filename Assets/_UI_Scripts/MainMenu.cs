@@ -4,9 +4,9 @@ using UnityEngine.SceneManagement;
 public class MainMenu : MonoBehaviour
 {
     // A method for navigating to the levels menu (ind 1 in Build Settings)
-    public void LoadLevelMenu()
+    public void LoadHelpScene()
     {
-        SceneManager.LoadScene(1);
+        SceneManager.LoadScene(10);
     }
 
     // A method for exiting the game 

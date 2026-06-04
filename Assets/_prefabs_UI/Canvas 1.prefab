@@ -983,8 +983,8 @@ MonoBehaviour:
   m_text: "\u0412\u044B\u043F\u043E\u043B\u043D\u044F\u044E\u0449\u0430\u044F\u0441\u044F
     \u0441\u0442\u0440\u043E\u043A\u0430:"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 35736ab891a50a94f976e42f0aa0bead, type: 2}
+  m_sharedMaterial: {fileID: 4811768739993123107, guid: 35736ab891a50a94f976e42f0aa0bead, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -2335,8 +2335,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\u0417\u0432\u0435\u0437\u0434\u044B: 0/3"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 35736ab891a50a94f976e42f0aa0bead, type: 2}
+  m_sharedMaterial: {fileID: 4811768739993123107, guid: 35736ab891a50a94f976e42f0aa0bead, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -2527,14 +2527,15 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\u0423\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435 \u043A\u0430\u043C\u0435\u0440\u043E\u0439:
     <color=#DCDCAA>F1</color> \u0438 <color=#DCDCAA>F2</color>\n\n\u0421\u043C\u0435\u043D\u0430
-    \u0441\u043A\u0438\u043D\u043E\u0432: <color=#DCDCAA>F3</color>\n\n\u041E\u0442\u0440\u0438\u0446\u0430\u043D\u0438\u0435:
-    <color=#C586C0>\u043D\u0435</color> \u043C\u043E\u043D\u0435\u0442\u0430\n\n\u041A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0438\n 
+    \u0441\u043A\u0438\u043D\u043E\u0432: <color=#DCDCAA>F3</color>\n\n\u0414\u0438\u0440\u0435\u043A\u0442\u0438\u0432\u044B\n 
+    <color=#569CD6>@start</color> / <color=#569CD6>@\u043D\u0430\u0447\u0430\u043B\u043E</color>\n 
+    <color=#569CD6>@end</color> / <color=#569CD6>@\u043A\u043E\u043D\u0435\u0446</color>\n\n\u041E\u0442\u0440\u0438\u0446\u0430\u043D\u0438\u0435:
+    {<color=#C586C0>\u043D\u0435</color>} / {<color=#C586C0>not</color>} \n\n\u041A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0438\n 
     <color=#6A9955>// \u043E\u0434\u043D\u043E\u0441\u0442\u0440\u043E\u0447\u043D\u044B\u0435</color>\n 
-    <color=#6A9955>/* \u043C\u043D\u043E\u0433\u043E\u0441\u0442\u0440\u043E\u0447\u043D\u044B\u0435
-    */</color>\n\n\u0421\u0435\u043D\u0441\u043E\u0440\u044B\n  <color=#DCDCAA>\u043C\u043E\u043D\u0435\u0442\u0430</color>
-    / <color=#DCDCAA>coin</color>\n  <color=#DCDCAA>\u043E\u0431\u044A\u0435\u043A\u0442</color>
-    / <color=#DCDCAA>obj</color>\n  <color=#DCDCAA>\u043F\u0443\u0441\u0442\u043E</color>
-    / <color=#DCDCAA>space</color>"
+    <color=#6A9955>/*\u043C\u043D\u043E\u0433\u043E\u0441\u0442\u0440\u043E\u0447\u043D\u044B\u0435*/</color>\n\n\u0421\u0435\u043D\u0441\u043E\u0440\u044B\n 
+    <color=#DCDCAA>\u043C\u043E\u043D\u0435\u0442\u0430</color> / <color=#DCDCAA>coin</color>\n 
+    <color=#DCDCAA>\u043E\u0431\u044A\u0435\u043A\u0442</color> / <color=#DCDCAA>obj</color>\n 
+    <color=#DCDCAA>\u043F\u0443\u0441\u0442\u043E</color> / <color=#DCDCAA>space</color>"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 35736ab891a50a94f976e42f0aa0bead, type: 2}
   m_sharedMaterial: {fileID: 4811768739993123107, guid: 35736ab891a50a94f976e42f0aa0bead, type: 2}
@@ -2561,7 +2562,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 20.4
+  m_fontSize: 16.4
   m_fontSizeBase: 16
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -3369,19 +3370,20 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u0414\u0438\u0440\u0435\u043A\u0442\u0438\u0432\u044B\n  <color=#569CD6>@start</color>
-    / <color=#569CD6>@\u043D\u0430\u0447\u0430\u043B\u043E</color>\n  <color=#569CD6>@end</color>
-    / <color=#569CD6>@\u043A\u043E\u043D\u0435\u0446</color>\n\n\u041A\u043E\u043C\u0430\u043D\u0434\u044B
-    \u0434\u0432\u0438\u0436\u0435\u043D\u0438\u044F\r\n  <color=#4EC9B0>\u0432\u043F\u0435\u0440\u0435\u0434</color>
-    / <color=#4EC9B0>forward</color> <color=#B5CEA8>N</color>;\r\n  <color=#4EC9B0>\u043D\u0430\u0437\u0430\u0434</color>
-    / <color=#4EC9B0>backward</color> <color=#B5CEA8>N</color>;\r\n  <color=#4EC9B0>\u0432\u043B\u0435\u0432\u043E</color>
+  m_text: "\u041A\u043E\u043C\u0430\u043D\u0434\u044B \u0434\u0432\u0438\u0436\u0435\u043D\u0438\u044F\r\n 
+    <color=#4EC9B0>\u0432\u043F\u0435\u0440\u0435\u0434</color> / <color=#4EC9B0>forward</color>
+    <color=#B5CEA8>N</color>;\r\n  <color=#4EC9B0>\u043D\u0430\u0437\u0430\u0434</color>
+    / <color=#4EC9B0>backwards</color> <color=#B5CEA8>N</color>;\r\n  <color=#4EC9B0>\u0432\u043B\u0435\u0432\u043E</color>
     / <color=#4EC9B0>left</color> <color=#B5CEA8>N</color>;\r\n  <color=#4EC9B0>\u0432\u043F\u0440\u0430\u0432\u043E</color>
     / <color=#4EC9B0>right</color> <color=#B5CEA8>N</color>;\r\n\r\n\u0426\u0438\u043A\u043B\u044B
-    \u0438 \u0443\u0441\u043B\u043E\u0432\u0438\u044F\r\n  <color=#C586C0>\u043F\u043E\u0432\u0442\u043E\u0440\u0438</color>
-    <color=#B5CEA8>N</color> { ... } <color=#C586C0>\u043A\u043E\u043D\u0435\u0446</color>\r\n 
+    \u0438 \u0443\u0441\u043B\u043E\u0432\u0438\u044F\r\n  <color=#C586C0>\u0434\u043B\u044F</color>
+    (<color=#B5CEA8>N</color> <color=#C586C0>\u0440\u0430\u0437</color>){ ... }\r\n 
     <color=#C586C0>\u043F\u043E\u043A\u0430</color> (\u0443\u0441\u043B\u043E\u0432\u0438\u0435)
     { ... }\r\n  <color=#C586C0>\u0435\u0441\u043B\u0438</color> (\u0443\u0441\u043B\u043E\u0432\u0438\u0435)
-    { ... } <color=#C586C0>\u0438\u043D\u0430\u0447\u0435</color> { ... }"
+    { ... } <color=#C586C0>\u0438\u043D\u0430\u0447\u0435</color> { ... }\n\n  <color=#C586C0>for</color>
+    (<color=#B5CEA8>N</color> <color=#C586C0>times</color>){ ... }\n  <color=#C586C0>while</color>
+    ({} <color=#DCDCAA>coin</color>) { ... }\n  <color=#C586C0>if</color> ({} <color=#DCDCAA>coin</color>)
+    { ... } <color=#C586C0>else</color> { ... }"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 35736ab891a50a94f976e42f0aa0bead, type: 2}
   m_sharedMaterial: {fileID: 4811768739993123107, guid: 35736ab891a50a94f976e42f0aa0bead, type: 2}
@@ -3408,7 +3410,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 20.1
+  m_fontSize: 20.8
   m_fontSizeBase: 16
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -3599,8 +3601,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\u041E\u0448\u0438\u0431\u043A\u0438:"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 35736ab891a50a94f976e42f0aa0bead, type: 2}
+  m_sharedMaterial: {fileID: 4811768739993123107, guid: 35736ab891a50a94f976e42f0aa0bead, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []

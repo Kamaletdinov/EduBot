@@ -27,7 +27,7 @@ public class SyncHighlightScript : MonoBehaviour
         SyncHighlightPosition();
     }
 
-    void OnCodeChanged(string newText)
+    private void OnCodeChanged(string newText)
     {
         //будем преобразовывать в цветной полученый текст
         string highlighted = HighlightSyntax(newText);
@@ -142,8 +142,9 @@ public class SyncHighlightScript : MonoBehaviour
     /// </summary>
     /// <param name="code"></param>
     /// <returns></returns>
-    
-    private string HighlightSyntax(string code)
+
+    // Публичный статический метод подсветки синтаксиса. Используется и для редактора кода, и для справки.
+    public static string HighlightSyntax(string code)
     {
         if (string.IsNullOrEmpty(code)) return "";
         // Экранируем HTML-теги (чтобы не сломать подсветку)
@@ -153,24 +154,25 @@ public class SyncHighlightScript : MonoBehaviour
         code = Regex.Replace(code, @"(//.*?)$", "<color=#6A9955>$1</color>", RegexOptions.Multiline);
         code = Regex.Replace(code, @"/\*.*?\*/", "<color=#6A9955>$0</color>", RegexOptions.Singleline);
         // Директивы @
-        code = Regex.Replace(code, @"(@\w+)", "<color=#569CD6>$1</color>");
+        code = Regex.Replace(code, @"(@start|@end|@начало|@конец)", "<color=#569CD6>$1</color>");
         // Команды движения
         code = Regex.Replace(code, @"\b(вперед|forward)\b", "<color=#4EC9B0>$1</color>", RegexOptions.IgnoreCase);
-        code = Regex.Replace(code, @"\b(назад|backward)\b", "<color=#4EC9B0>$1</color>", RegexOptions.IgnoreCase);
+        code = Regex.Replace(code, @"\b(назад|backwards)\b", "<color=#4EC9B0>$1</color>", RegexOptions.IgnoreCase);
         code = Regex.Replace(code, @"\b(влево|left)\b", "<color=#4EC9B0>$1</color>", RegexOptions.IgnoreCase);
         code = Regex.Replace(code, @"\b(вправо|right)\b", "<color=#4EC9B0>$1</color>", RegexOptions.IgnoreCase);
         // Числа
         code = Regex.Replace(code, @"\b(\d+)\b", "<color=#B5CEA8>$1</color>");
         // Циклы и условия
-        code = Regex.Replace(code, @"\b(повтори|конец)\b", "<color=#C586C0>$1</color>", RegexOptions.IgnoreCase);
-        code = Regex.Replace(code, @"\b(если|иначе|то)\b", "<color=#C586C0>$1</color>", RegexOptions.IgnoreCase);
-        code = Regex.Replace(code, @"\b(пока|для)\b", "<color=#C586C0>$1</color>", RegexOptions.IgnoreCase);
-        code = Regex.Replace(code, @"\b(while|for|if|else)\b", "<color=#C586C0>$1</color>", RegexOptions.IgnoreCase);
+        code = Regex.Replace(code, @"\b(если|if)\b", "<color=#C586C0>$1</color>", RegexOptions.IgnoreCase);
+        code = Regex.Replace(code, @"\b(иначе|else)\b", "<color=#C586C0>$1</color>", RegexOptions.IgnoreCase);
+        code = Regex.Replace(code, @"\b(пока|while)\b", "<color=#C586C0>$1</color>", RegexOptions.IgnoreCase);
+        code = Regex.Replace(code, @"\b(для|for)\b", "<color=#C586C0>$1</color>", RegexOptions.IgnoreCase);
+        code = Regex.Replace(code, @"\b(раз|times)\b", "<color=#C586C0>$1</color>", RegexOptions.IgnoreCase);
 
         code = Regex.Replace(code, @"\b(не|not)\b", "<color=#C586C0>$1</color>", RegexOptions.IgnoreCase);
         // Монета, объект, пусто
         code = Regex.Replace(code, @"\b(монета|coin)\b", "<color=#DCDCAA>$1</color>", RegexOptions.IgnoreCase);
-        code = Regex.Replace(code, @"\b(объект|object|obj)\b", "<color=#DCDCAA>$1</color>", RegexOptions.IgnoreCase);
+        code = Regex.Replace(code, @"\b(объект|obj)\b", "<color=#DCDCAA>$1</color>", RegexOptions.IgnoreCase);
         code = Regex.Replace(code, @"\b(пусто|space)\b", "<color=#DCDCAA>$1</color>", RegexOptions.IgnoreCase);
         return code;
     }
