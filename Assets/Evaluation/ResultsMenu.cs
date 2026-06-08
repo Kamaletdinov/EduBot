@@ -26,9 +26,13 @@ public class ResultsMenu : MonoBehaviour
 
     void CreateLevelItem(int level)
     {
-        GameObject item = Instantiate(levelItemPrefab, container);
 
         var result = ProgressManager.GetLevelResult(level);
+        if (result.stars == 0)
+            return;
+
+        GameObject item = Instantiate(levelItemPrefab, container);
+
         int unlocked = ProgressManager.GetUnlockedLevel();
 
         var ui = item.GetComponent<LevelItemUI>();
